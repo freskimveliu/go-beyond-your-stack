@@ -140,6 +140,58 @@ describe("when the LLM fails", () => {
   });
 });
 
+describe("when the developer edits their skills after making progress", () => {
+  const typescript = () => `skill-${id("TypeScript")}`;
+
+  async function withTypeScriptDone() {
+    const app = await appWith(null);
+    const payload = { ...phpDeveloper, goal: { kind: "stack", skillId: id("TypeScript") } };
+    const profile = (await app.inject({ method: "POST", url: "/api/profiles", payload })).json();
+    const base = `/api/profiles/${profile.id}`;
+    await app.inject({ method: "POST", url: `${base}/path` });
+    await app.inject({ method: "POST", url: `${base}/path/steps/${typescript()}/complete` });
+    return { app, base };
+  }
+
+  test("lowering a finished skill reopens its step, and the path is not stuck stale", async () => {
+    const { app, base } = await withTypeScriptDone();
+    const before = (await app.inject({ method: "GET", url: `${base}/path` })).json();
+    assert.equal(before.progress.doneSteps, 1);
+
+    // The developer saves their skills without TypeScript: "I marked that done by mistake".
+    await app.inject({ method: "PATCH", url: base, payload: { skills: phpDeveloper.skills } });
+    const reopened = (await app.inject({ method: "GET", url: `${base}/path` })).json();
+    assert.equal(reopened.progress.doneSteps, 0);
+    assert.equal(reopened.progress.next.id, typescript());
+    assert.equal(reopened.stale, false);
+
+    await app.inject({ method: "POST", url: `${base}/path` });
+    const replanned = (await app.inject({ method: "GET", url: `${base}/path` })).json();
+    assert.equal(replanned.stale, false, "a re-plan clears the flag");
+    assert.equal(replanned.progress.doneSteps, 0);
+    await app.close();
+  });
+
+  test("saving skills at or above a finished level keeps the completion", async () => {
+    const { app, base } = await withTypeScriptDone();
+    const kept = [...phpDeveloper.skills, { skillId: id("TypeScript"), level: 5 }];
+    await app.inject({ method: "PATCH", url: base, payload: { skills: kept } });
+    const view = (await app.inject({ method: "GET", url: `${base}/path` })).json();
+    assert.equal(view.progress.doneSteps, 1);
+    await app.close();
+  });
+
+  test("a new starting level for a remaining step marks the path stale", async () => {
+    const { app, base } = await withTypeScriptDone();
+    const profile = (await app.inject({ method: "GET", url: base })).json();
+    const withSomeNode = [...profile.skills, { skillId: id("Node.js"), level: 1 }];
+    await app.inject({ method: "PATCH", url: base, payload: { skills: withSomeNode } });
+    const view = (await app.inject({ method: "GET", url: `${base}/path` })).json();
+    assert.equal(view.stale, true, "Node.js now starts at level 1, so the hours would differ");
+    await app.close();
+  });
+});
+
 describe("input errors", () => {
   test("rejects invalid bodies, unknown skills, unknown profiles and foreign steps", async () => {
     const app = await appWith(null);

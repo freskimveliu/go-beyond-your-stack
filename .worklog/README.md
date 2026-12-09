@@ -161,6 +161,18 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Commits:** see `git log --grep="Decision: D12$"`
 - **Looking back:**
 
+### D13. The profile is the source of truth for progress: lowering a skill reopens its step
+
+- **When:** 2026-12-09
+- **Area:** data, domain
+- **Context:** finishing a step writes a completion and raises the skill in the profile (D5). The review (D11) finished a step and then removed that skill from the profile. Every re-plan after that came back flagged stale and showed the step as done, because the completion still stood while the profile said the skill was unknown.
+- **Options considered:** treat a completion as a floor under the profile, so the higher of the two wins; reject profile edits that go below a completion; let the profile win and void the completion.
+- **Choice:** the profile wins. Saving skills deletes any completion above the level now stated, in the same transaction, so the step reopens. The stale check also compares the level each remaining step starts from, not only its target.
+- **Why:** what the developer says they know should live in one place, and "I marked that done by mistake" needs a way back. Trade-off: the completion date is lost when a skill is lowered.
+- **Agent's role:** Claude Code found the stuck flag with a three-call reproduction, proposed that the profile wins, and wrote the fix and tests. I approved fixing it.
+- **Commits:** see `git log --grep="Decision: D13$"`
+- **Looking back:**
+
 ## Anything else
 
 - **Real API check (2026-12-09):** after the fake-API tests, I ran one path against the real API with my own key. A 6-step full-stack path for a PHP/Laravel profile took 27 s at effort `low`, and Claude wrote guidance for all 6 steps with no fallback. The bridges were specific (Eloquent → Prisma/Drizzle, Blade layouts → `layout.tsx`, MySQL `ON DUPLICATE KEY` → Postgres `ON CONFLICT`), and the Next.js step picked up my Vue.js skill (Nuxt). 27 s is within the 45 s timeout but long to wait in a UI. Next I'd plan the path right away and stream the guidance in afterwards.

@@ -10,6 +10,7 @@ import {
   ProfileInputSchema,
   SkillLevelSchema,
   raiseSkill,
+  skillLevels,
   type Profile,
   type ProfileInput,
   type SkillLevel,
@@ -107,7 +108,10 @@ export class LearningService {
       }),
       updatedAt: this.#clock.now().toISOString(),
     };
-    this.#store.saveProfile(updated);
+    this.#store.transaction(() => {
+      this.#store.saveProfile(updated);
+      if (changes.skills) this.#voidLoweredCompletions(updated);
+    });
     return updated;
   }
 
@@ -170,6 +174,19 @@ export class LearningService {
     return { ...this.currentPath(profileId), completed: step };
   }
 
+  /**
+   * The profile is the source of truth for what the developer knows: a completion
+   * only stands while the profile still states that level, so lowering a skill reopens its step.
+   */
+  #voidLoweredCompletions(profile: Profile): void {
+    const stated = skillLevels(profile);
+    for (const completion of this.#store.completions(profile.id)) {
+      if ((stated.get(completion.skillId) ?? 0) < completion.level) {
+        this.#store.deleteCompletion(profile.id, completion.skillId);
+      }
+    }
+  }
+
   #validSkills(skills: readonly SkillLevel[]): SkillLevel[] {
     const byId = new Map<number, SkillLevel>();
     for (const skill of skills) byId.set(this.#graph.require(skill.skillId).id, { ...skill });
@@ -185,13 +202,14 @@ export class LearningService {
   }
 
   /**
-   * Compares the steps still to do with what a fresh plan would contain.
-   * Finished steps are ignored: finishing one raises the skill, which removes it from a fresh plan.
+   * Compares the steps still to do with what a fresh plan would contain: the same skills,
+   * from the same starting level to the same target. Finished steps are ignored, because
+   * finishing one raises the skill, which removes it from a fresh plan.
    */
   #isStale(profile: Profile, path: LearningPath, progress: ProgressReport): boolean {
     const fresh = planPath(analyzeGaps(profile, this.#graph), this.#graph, profile.hoursPerWeek);
     const done = new Set(progress.steps.filter((s) => s.status === "done").map((s) => s.stepId));
-    const key = (step: PathStep) => `${step.id}@${step.targetLevel}`;
+    const key = (step: PathStep) => `${step.id}:${step.fromLevel}>${step.targetLevel}`;
     const remaining = path.steps.filter((step) => !done.has(step.id)).map(key).sort();
     const planned = fresh.steps.map(key).sort();
     return path.hoursPerWeek !== profile.hoursPerWeek || remaining.join() !== planned.join();

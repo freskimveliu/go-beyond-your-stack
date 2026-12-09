@@ -115,6 +115,12 @@ export class Store {
       .run({ profileId, ...completion });
   }
 
+  deleteCompletion(profileId: string, skillId: number): void {
+    this.#db
+      .prepare("DELETE FROM completions WHERE profile_id = :profileId AND skill_id = :skillId")
+      .run({ profileId, skillId });
+  }
+
   completions(profileId: string): Completion[] {
     return this.#db
       .prepare("SELECT skill_id, level, completed_at FROM completions WHERE profile_id = :profileId ORDER BY completed_at")
