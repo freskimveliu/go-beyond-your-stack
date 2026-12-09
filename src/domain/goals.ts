@@ -19,6 +19,8 @@ export interface Goal {
   title: string;
   description: string | null;
   targets: TargetSkill[];
+  /** What the developer chose, kept so a form can show it again and the goal can be re-resolved. */
+  input: z.output<typeof GoalInputSchema>;
 }
 
 /** What a client sends: a role id, a stack (skill id), or a free-form project with chosen skills. */
@@ -47,6 +49,7 @@ export function resolveGoal(input: GoalInput, graph: SkillGraph): Goal {
         title: role.title,
         description: null,
         targets: role.skills.map(([name, level]) => ({ skillId: graph.requireByName(name).id, level })),
+        input: goal,
       };
     }
     case "stack": {
@@ -63,11 +66,12 @@ export function resolveGoal(input: GoalInput, graph: SkillGraph): Goal {
         title: `Work in ${skill.name}`,
         description: null,
         targets: [...targets].map(([skillId, level]) => ({ skillId, level })),
+        input: goal,
       };
     }
     case "project": {
       const targets = dedupeTargets(goal.targets.map((t) => ({ skillId: graph.require(t.skillId).id, level: t.level as Level })));
-      return { kind: "project", title: goal.title, description: goal.description || null, targets };
+      return { kind: "project", title: goal.title, description: goal.description || null, targets, input: goal };
     }
   }
 }

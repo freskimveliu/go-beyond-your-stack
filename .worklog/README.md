@@ -9,7 +9,7 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 | | |
 |---|---|
 | Stack you built in | TypeScript (Node.js 24) |
-| Interface (API, CLI, UI, other) | JSON API (Fastify) and a small web UI served by the same process |
+| Interface (API, CLI, UI, other) | JSON API (Fastify) and a single-page web UI served by the same process |
 | Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5 |
 | LLM used in the agent feature | Claude Opus 5.5 through `@anthropic-ai/sdk`, with a rule-based fallback |
 | Extensions built, if any | |
@@ -98,6 +98,18 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Why:** no ORM and no migration tool for three tables. The documents match how the data is used. Staleness compares only the steps still to do with a fresh plan, so finishing a step doesn't flag the path as stale. Trade-off: no response schemas yet, so responses aren't filtered by Zod. Tests run the whole flow through `app.inject()` with an in-memory database.
 - **Agent's role:** Claude Code wrote the store, service and routes and an end-to-end test: create profile → edit gaps → plan → complete a step → change goal → re-plan. It then smoke-tested the real server with the LLM off.
 - **Commits:** see `git log --grep="Decision: D7"`
+- **Looking back:**
+
+### D8. A no-build web UI served by the same Fastify process
+
+- **When:** 2026-12-09
+- **Area:** interface
+- **Context:** any interface is allowed, but the demo and reviewers need to see all five capabilities quickly. The judged stack is the TypeScript service, not a frontend framework.
+- **Options considered:** API only, with curl in the demo; a React or Vite frontend (a second build and toolchain); one static page with plain ES modules served by `@fastify/static`.
+- **Choice:** one page in three sections. Profile has skills with levels and a goal that is a role, a stack or a project. Gaps lets you remove a gap, put it back or add a skill. Path shows the steps with status, guidance and "Mark as done", plus a progress bar, a stale-path banner with Re-plan, and a change summary after a re-plan. A badge shows whether Claude or the rule-based coach wrote the guidance, and why.
+- **Why:** there's nothing to build or install for the UI, and it shows the API as it is. All API text, including LLM output, goes into the DOM with `textContent`, never `innerHTML`, so model output or a profile name can't inject markup. Trade-off: plain DOM code is more verbose than a component framework.
+- **Agent's role:** Claude Code wrote the page and tested it in Chrome against a local server with the LLM off: create, plan, mark a step done, change the goal, re-plan. That walk-through found the "finished step shown as dropped" bug fixed under D5.
+- **Commits:** see `git log --grep="Decision: D8"`
 - **Looking back:**
 
 ## Anything else
