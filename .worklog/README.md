@@ -125,3 +125,5 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Looking back:**
 
 ## Anything else
+
+- **Real API check (2026-12-09):** after the fake-API tests, I ran one path against the real API with my own key. A 6-step full-stack path for a PHP/Laravel profile took 27 s at effort `low`, and Claude wrote guidance for all 6 steps with no fallback. The bridges were specific (Eloquent → Prisma/Drizzle, Blade layouts → `layout.tsx`, MySQL `ON DUPLICATE KEY` → Postgres `ON CONFLICT`), and the Next.js step picked up my Vue.js skill (Nuxt). 27 s is within the 45 s timeout but long to wait in a UI. Next I'd plan the path right away and stream the guidance in afterwards.
