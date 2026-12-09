@@ -1,0 +1,21 @@
+#!/bin/sh
+# Every "Decision: Dn" line must name an entry in the work log as it is staged for this
+# commit, so a decision's entry lands with the first code that carries it out.
+# A commit without the trailer passes: not every commit carries out a decision.
+message="$1"
+status=0
+
+malformed=$(grep -E '^Decision:' "$message" | grep -vE '^Decision: D[0-9]+$')
+if [ -n "$malformed" ]; then
+  echo "commit-msg: write the trailer as \"Decision: Dn\", not: $malformed" >&2
+  status=1
+fi
+
+worklog=$(git show :.worklog/README.md 2>/dev/null)
+for id in $(grep -E '^Decision: D[0-9]+$' "$message" | sed 's/^Decision: //'); do
+  if ! printf '%s\n' "$worklog" | grep -q "^### $id\. "; then
+    echo "commit-msg: $id has no entry in .worklog/README.md. Add the entry in this commit." >&2
+    status=1
+  fi
+done
+exit $status

@@ -72,6 +72,8 @@ npm run typecheck    # tsc --noEmit, for the service and for the UI's JavaScript
 npm run check        # both
 ```
 
+`npm install` also turns on the git hooks in `.githooks/`: `pre-commit` runs `npm run check`, and `commit-msg` rejects a `Decision: Dn` trailer that has no entry in the work log staged with it.
+
 ## The five core capabilities
 
 | Capability | Where | What it does |

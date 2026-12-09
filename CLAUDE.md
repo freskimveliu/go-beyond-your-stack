@@ -16,6 +16,7 @@ A service that takes a developer's skills and a goal (role, project or stack) an
 - `npm test`: run all tests.
 - `npm run typecheck`: run `tsc --noEmit` for the service (`tsconfig.json`) and for the UI's JavaScript (`tsconfig.ui.json`).
 - `npm run check`: typecheck and tests. Run this before every commit.
+- Git hooks in `.githooks/` (`npm install` turns them on): `pre-commit` runs `npm run check`, and `commit-msg` rejects a `Decision: Dn` line whose entry isn't in the staged work log. Never skip them with `--no-verify`.
 
 If `node --version` is below 24, use the version in `.nvmrc` (`nvm use`).
 

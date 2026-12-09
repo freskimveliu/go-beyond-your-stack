@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs typecheck and tests before every commit, as CLAUDE.md asks.
+# It checks the working tree, so stash unstaged changes if they would hide a failure.
+echo "pre-commit: npm run check" >&2
+output=$(mktemp)
+npm run --silent check >"$output" 2>&1
+status=$?
+if [ $status -ne 0 ]; then
+  tail -n 40 "$output" >&2
+  echo "pre-commit: checks failed, so nothing was committed." >&2
+fi
+rm -f "$output"
+exit $status

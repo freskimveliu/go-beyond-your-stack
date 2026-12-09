@@ -36,7 +36,7 @@ Decisions that shaped this solution, and why. Each decision has an ID, and every
 - **Why:** the deny rules block the usual forms of a history rewrite instead of only asking the agent not to, and keep secrets out of the agent's context. Pre-allowing `npm run check` lets the agent run it before every commit without asking. Trade-off: if I ever need to fix a commit, I do it by hand.
 - **Agent's role:** Claude Code drafted both files from the challenge brief and the work log template. I keep them up to date as the rules change.
 - **Commits:** `7e6e54e`, `14ca003`, and any later ones: `git log --grep="Decision: D2$"`
-- **Looking back:** The deny rules match command prefixes, so a variant like `git push origin main --force` would probably get through (not tested). Nothing checks that `npm run check` ran or that the trailer is there; a commit hook would.
+- **Looking back:** The deny rules match command prefixes, so a variant like `git push origin main --force` would probably get through (not tested). Nothing checked that `npm run check` ran or that a trailer named a real entry, so git hooks in `.githooks/` now do both. A commit with no trailer still passes, since not every commit carries out a decision.
 
 ### D3. Goals resolve to explicit target skills; prior knowledge lowers the price of a gap
 
