@@ -12,6 +12,8 @@ export interface StepGuidance {
   exercises: string[];
   /** Topics they can skim because they already know them. */
   skip: string[];
+  /** "llm" when Claude wrote it, "rules" when the deterministic coach did. */
+  source: "llm" | "rules";
 }
 
 export interface PathStep {
