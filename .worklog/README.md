@@ -64,4 +64,16 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Commits:** see `git log --grep="Decision: D4"`
 - **Looking back:**
 
+### D5. Record progress per skill, not per step, and explain every re-plan
+
+- **When:** 2026-12-09
+- **Area:** data, domain
+- **Context:** the brief asks the progress check to say "when a step is done, what comes next, and what happens if the path changes". If a goal or skill change rebuilds the path, progress stored against step rows would be lost or orphaned.
+- **Options considered:** mark steps done inside the stored path; record completions per skill and level, and derive step status from them.
+- **Choice:** a completion is `{skillId, level, completedAt}`. A step counts as done when a completion reaches its target level. Finishing a step also raises the skill in the profile, so the next re-plan treats it as known. Step status (done, next, available, blocked with "waiting for") is computed, never stored. A re-plan creates a new path version, and `diffPaths` reports added, dropped and retargeted steps and the finished work that carried over.
+- **Why:** progress survives any re-plan with no migration code, and the developer is told what changed in plain words. The percentage is weighted by hours, not step count, so finishing a 2 h step doesn't look like a 40 h one. Trade-off: completion is self-reported. There's no quiz to prove it.
+- **Agent's role:** Claude Code proposed keying progress by skill after the step ids from D4 made it possible, and wrote the goal-switch test that checks finished TypeScript work survives a move from full-stack to backend.
+- **Commits:** see `git log --grep="Decision: D5"`
+- **Looking back:**
+
 ## Anything else
