@@ -15,8 +15,8 @@ export interface GapOverrides {
 }
 
 export const GapOverridesSchema = z.object({
-  added: z.array(TargetSkillSchema).max(30).default([]),
-  removed: z.array(z.number().int()).max(100).default([]),
+  added: z.array(TargetSkillSchema).max(30),
+  removed: z.array(z.number().int()).max(100),
 });
 
 export interface Profile {

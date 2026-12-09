@@ -140,6 +140,37 @@ describe("when the LLM fails", () => {
   });
 });
 
+describe("gap edits", () => {
+  const overrides = () => ({ added: [{ skillId: id("Redis"), level: 2 }], removed: [id("Nest.js")] });
+
+  async function withOverrides() {
+    const app = await appWith(null);
+    const profile = (await app.inject({ method: "POST", url: "/api/profiles", payload: phpDeveloper })).json();
+    const base = `/api/profiles/${profile.id}`;
+    await app.inject({ method: "PATCH", url: base, payload: { gapOverrides: overrides() } });
+    return { app, base };
+  }
+
+  test("sending one list keeps the other", async () => {
+    const { app, base } = await withOverrides();
+    const patched = await app.inject({ method: "PATCH", url: base, payload: { gapOverrides: { removed: [] } } });
+    assert.deepEqual(patched.json().gapOverrides, { added: overrides().added, removed: [] });
+    await app.close();
+  });
+
+  test("survive a save that keeps the goal, and are dropped when the goal changes", async () => {
+    const { app, base } = await withOverrides();
+    const sameGoal = await app.inject({ method: "PATCH", url: base, payload: { name: "Renamed", goal: phpDeveloper.goal } });
+    assert.deepEqual(sameGoal.json().gapOverrides, overrides());
+
+    const newGoal = await app.inject({ method: "PATCH", url: base, payload: { goal: { kind: "stack", skillId: id("Nest.js") } } });
+    assert.deepEqual(newGoal.json().gapOverrides, { added: [], removed: [] });
+    const gaps = (await app.inject({ method: "GET", url: `${base}/gaps` })).json();
+    assert.ok(gaps.gaps.some((g: { skill: string }) => g.skill === "Nest.js"), "the goal's own skill is a gap again");
+    await app.close();
+  });
+});
+
 describe("when the developer edits their skills after making progress", () => {
   const typescript = () => `skill-${id("TypeScript")}`;
 

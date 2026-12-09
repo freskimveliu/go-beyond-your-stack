@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { Coach, CoachContext } from "./agent/coach.ts";
 import { NotFoundError } from "./domain/errors.ts";
@@ -32,7 +33,8 @@ export const ProfilePatchSchema = z
     hoursPerWeek: z.number().min(1).max(60),
     skills: z.array(SkillLevelSchema).max(100),
     goal: GoalInputSchema,
-    gapOverrides: GapOverridesSchema,
+    /** Either list can be sent alone; the other one is kept. */
+    gapOverrides: GapOverridesSchema.partial(),
   })
   .partial();
 export type ProfilePatch = z.input<typeof ProfilePatchSchema>;
@@ -93,19 +95,21 @@ export class LearningService {
   updateProfile(id: string, patch: ProfilePatch): Profile {
     const changes = ProfilePatchSchema.parse(patch);
     const current = this.getProfile(id);
+    const goal = changes.goal ? resolveGoal(changes.goal, this.#graph) : current.goal;
+    // Gap edits belong to the goal they were made for, so a different goal starts without them.
+    const goalChanged = !isDeepStrictEqual(goal.input, current.goal.input);
+    const kept = goalChanged ? { added: [], removed: [] } : current.gapOverrides;
     const updated: Profile = {
       ...current,
       ...(changes.name !== undefined && { name: changes.name }),
       ...(changes.yearsExperience !== undefined && { yearsExperience: changes.yearsExperience }),
       ...(changes.hoursPerWeek !== undefined && { hoursPerWeek: changes.hoursPerWeek }),
       ...(changes.skills && { skills: this.#validSkills(changes.skills as SkillLevel[]) }),
-      ...(changes.goal && { goal: resolveGoal(changes.goal, this.#graph) }),
-      ...(changes.gapOverrides && {
-        gapOverrides: {
-          added: changes.gapOverrides.added.map((t) => ({ skillId: this.#graph.require(t.skillId).id, level: t.level as SkillLevel["level"] })),
-          removed: changes.gapOverrides.removed.map((skillId) => this.#graph.require(skillId).id),
-        },
-      }),
+      goal,
+      gapOverrides: {
+        added: this.#validSkills((changes.gapOverrides?.added ?? kept.added) as SkillLevel[]),
+        removed: (changes.gapOverrides?.removed ?? kept.removed).map((skillId) => this.#graph.require(skillId).id),
+      },
       updatedAt: this.#clock.now().toISOString(),
     };
     this.#store.transaction(() => {
