@@ -48,8 +48,20 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Options considered:** ask the LLM for the gaps every time; keep a list of target skills per goal and subtract the known skills; the same subtraction plus a transfer model that lowers the cost of a gap when a related skill is known.
 - **Choice:** every goal resolves to a list of `{skillId, level}` targets. Roles come from a small role catalog, a stack is the skill plus its ancestors and common companions, and a project lists its skills. Gaps are the targets minus known levels, priced in hours per level. A gap is cheaper when the developer knows an ancestor (JavaScript → TypeScript, up to 50%) or a member of the same concept family (Laravel → Express.js, MySQL → PostgreSQL), scaled by level. Each transfer carries a sentence saying what to skim.
 - **Why:** the result is deterministic, so it's testable and the same with or without an LLM. The catalog is plain data keyed by skill name, and a test fails if a name drifts from `skills.json`. Trade-off: the families and hour figures are my judgment, not measured, and the catalog only covers common roles. Project goals and manual "add skill" fill the rest.
-- **Agent's role:** Claude Code proposed the target-list model and the transfer rule and wrote the catalog and tests. It flagged the skill graph's quirks: the parent of MS 365 appears after its child, and Jira sits under Project Management.
+- **Agent's role:** Claude Code proposed the target-list model and the transfer rule and wrote the catalog and tests. It made the graph loader link parents in a second pass, because some parents (MS 365, Project Management) appear in `skills.json` after their children.
 - **Commits:** see `git log --grep="Decision: D3"`
+- **Looking back:**
+
+### D4. Order the path by prerequisites, keep the goal's priority, price it in hours and weeks
+
+- **When:** 2026-12-09
+- **Area:** domain
+- **Context:** a learning path has to be workable step by step. You can't start Next.js before React.js and Node.js. It also has to say how long it takes.
+- **Options considered:** sort by estimated hours (quick wins first); a plain topological sort; a topological sort that breaks ties by the goal's own order. For time: a single total, or hours per level converted to weeks with the developer's weekly hours.
+- **Choice:** one step per missing skill. Its prerequisites are its ancestors in the graph plus a short hand-written list (Docker before Kubernetes, React before Next.js), counting only those that are also gaps. Steps are ordered so prerequisites come first, and among ready steps the goal's order wins. The time is the sum of the gap hours, divided by `hoursPerWeek` and rounded up to weeks. Each step gets one activity per level climbed.
+- **Why:** the goal lists skills by importance, so ties should keep that order instead of quick wins first. One step per skill gives stable step ids (`skill-<id>`), so progress survives a re-plan (see D5). A cycle in the hand-written list can't hang the planner, which falls back to goal order. Trade-off: steps are whole skills, not finer topics. The coach (D6) adds the finer detail.
+- **Agent's role:** Claude Code wrote the planner and the ordering tests, including "a prerequisite you already know is not a dependency".
+- **Commits:** see `git log --grep="Decision: D4"`
 - **Looking back:**
 
 ## Anything else
