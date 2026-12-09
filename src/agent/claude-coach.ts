@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import Anthropic, { type ClientOptions } from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { PathStep, StepGuidance } from "../domain/learning-path.ts";
@@ -27,8 +27,11 @@ export interface ClaudeCoachOptions {
   model: string;
   timeoutMs: number;
   effort?: Effort;
-  /** Injected in tests; built lazily from the environment otherwise. */
-  client?: Anthropic;
+  /**
+   * Overrides for the SDK client. Tests use them to swap the HTTP layer; credentials
+   * otherwise come from the environment. Timeout and retries stay the coach's own.
+   */
+  client?: Pick<ClientOptions, "apiKey" | "fetch">;
 }
 
 const SYSTEM_PROMPT = `You are a senior engineer coaching an experienced developer who is moving into a stack they don't know yet.
@@ -51,7 +54,6 @@ export class ClaudeCoach implements Coach {
 
   constructor(options: ClaudeCoachOptions) {
     this.#options = options;
-    this.#client = options.client;
   }
 
   async personalize(steps: readonly PathStep[], context: CoachContext): Promise<CoachResult> {
@@ -96,7 +98,9 @@ export class ClaudeCoach implements Coach {
   }
 
   #getClient(): Anthropic {
-    this.#client ??= new Anthropic({ timeout: this.#options.timeoutMs, maxRetries: 1 });
+    // One attempt: a retry would make the developer wait up to twice the timeout
+    // (or a 429's retry-after) before the rule-based guidance shows up.
+    this.#client ??= new Anthropic({ ...this.#options.client, timeout: this.#options.timeoutMs, maxRetries: 0 });
     return this.#client;
   }
 }
@@ -121,34 +125,38 @@ function renderRequest(steps: readonly PathStep[], context: CoachContext): strin
 }
 
 /**
- * Keeps only guidance for steps we asked about, trims it to sane sizes, and
- * fills any step Claude skipped with rule-based guidance, marked as such.
+ * Keeps only usable guidance for steps we asked about and fills every other
+ * step with rule-based guidance, marked as such. An answer with nothing usable
+ * is a failure, so the path never claims Claude wrote advice that isn't there.
  */
 export function mergeGuidance(
   steps: readonly PathStep[],
   context: CoachContext,
   output: GuidanceOutput,
 ): Record<string, StepGuidance> {
-  const fromLlm = new Map(output.steps.map((entry) => [entry.stepId, entry]));
-  if (!steps.some((step) => fromLlm.has(step.id))) {
-    throw new LlmFailure("invalid_output", "The answer had no guidance for any of the requested steps.");
+  const fromLlm = new Map<string, StepGuidance>();
+  for (const entry of output.steps) {
+    const guidance = usableGuidance(entry);
+    if (guidance) fromLlm.set(entry.stepId, guidance);
   }
-  return Object.fromEntries(
-    steps.map((step): [string, StepGuidance] => {
-      const entry = fromLlm.get(step.id);
-      if (!entry) return [step.id, ruleGuidance(step, context)];
-      const clean = (text: string) => text.trim().slice(0, LIMITS.text);
-      const list = (items: string[], max: number) => items.map(clean).filter(Boolean).slice(0, max);
-      return [
-        step.id,
-        {
-          summary: clean(entry.summary),
-          bridge: entry.bridge?.trim() ? clean(entry.bridge) : null,
-          exercises: list(entry.exercises, LIMITS.exercises),
-          skip: list(entry.skip, LIMITS.skip),
-          source: "llm",
-        },
-      ];
-    }),
-  );
+  if (!steps.some((step) => fromLlm.has(step.id))) {
+    throw new LlmFailure("invalid_output", "The answer had no usable guidance for any of the requested steps.");
+  }
+  return Object.fromEntries(steps.map((step) => [step.id, fromLlm.get(step.id) ?? ruleGuidance(step, context)]));
+}
+
+/** Trims one entry of the answer to sane sizes. Null when it has no summary or no exercises. */
+function usableGuidance(entry: GuidanceOutput["steps"][number]): StepGuidance | null {
+  const clean = (text: string) => text.trim().slice(0, LIMITS.text);
+  const list = (items: readonly string[], max: number) => items.map(clean).filter(Boolean).slice(0, max);
+  const summary = clean(entry.summary);
+  const exercises = list(entry.exercises, LIMITS.exercises);
+  if (!summary || exercises.length === 0) return null;
+  return {
+    summary,
+    bridge: entry.bridge?.trim() ? clean(entry.bridge) : null,
+    exercises,
+    skip: list(entry.skip, LIMITS.skip),
+    source: "llm",
+  };
 }

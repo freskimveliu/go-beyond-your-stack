@@ -39,8 +39,20 @@ Without credentials the service still works. Every path gets rule-based guidance
 | `LLM_MODE` | `claude` | `claude` or `off` (rules only) |
 | `LLM_MODEL` | `claude-opus-5-5` | Model for the coach |
 | `LLM_EFFORT` | `low` | `low`, `medium` or `high` thinking effort |
-| `LLM_TIMEOUT_MS` | `45000` | Per-request timeout before falling back |
+| `LLM_TIMEOUT_MS` | `45000` | How long to wait for Claude before falling back. One attempt, no retry |
 | `LOG_LEVEL` | `info` | Pino log level |
+
+### See the fallback
+
+A failed LLM call never fails the request. The path is still planned, each step gets rule-based advice, and the badge above the steps says why. To watch it happen:
+
+| Start with | What fails | Badge |
+|---|---|---|
+| `LLM_MODE=off npm start` | Nothing is called | Rule-based guidance · LLM switched off |
+| `ANTHROPIC_API_KEY=wrong npm start` | The API answers 401 | Rule-based guidance · no API credentials |
+| `LLM_TIMEOUT_MS=1 npm start` (with a working key) | The call times out | Rule-based guidance · LLM call timed out |
+
+The same reason is in the API response at `path.personalization.reason`. The other reasons (`rate_limited`, `overloaded`, `network`, `refusal`, `truncated`, `invalid_output`, `bad_request`) are covered by `test/coach.test.ts`, which runs the real SDK client against a fake HTTP layer.
 
 ### Checks
 

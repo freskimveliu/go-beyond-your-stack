@@ -1,8 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { CoachContext } from "../src/agent/coach.ts";
 import { ClaudeCoach } from "../src/agent/claude-coach.ts";
+import type { Coach, CoachContext } from "../src/agent/coach.ts";
+import { classifyLlmError } from "../src/agent/failure.ts";
 import { FallbackCoach } from "../src/agent/fallback-coach.ts";
 import { analyzeGaps } from "../src/domain/gap-analysis.ts";
 import { resolveGoal } from "../src/domain/goals.ts";
@@ -20,20 +21,25 @@ const context: CoachContext = {
 
 type Handler = (body: Record<string, unknown>, signal: AbortSignal | null | undefined) => Promise<Response> | Response;
 
-/** A real SDK client whose HTTP layer is a function, so no request leaves the process. */
-function clientWith(handler: Handler, timeout = 2_000): { client: Anthropic; calls: Record<string, unknown>[] } {
+/**
+ * The coach under test builds its real SDK client, with its own timeout and retry
+ * policy. Only the HTTP layer is replaced by a function, so no request leaves the process.
+ */
+function coachWith(handler: Handler, timeoutMs = 2_000) {
   const calls: Record<string, unknown>[] = [];
-  const client = new Anthropic({
-    apiKey: "test-key-not-real",
-    maxRetries: 0,
-    timeout,
-    fetch: async (_url, init) => {
-      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      calls.push(body);
-      return handler(body, init?.signal);
+  const claude = new ClaudeCoach({
+    model: "claude-opus-5-5",
+    timeoutMs,
+    client: {
+      apiKey: "test-key-not-real",
+      fetch: async (_url, init) => {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        calls.push(body);
+        return handler(body, init?.signal);
+      },
     },
   });
-  return { client, calls };
+  return { coach: new FallbackCoach(claude), calls };
 }
 
 function json(status: number, body: unknown): Response {
@@ -69,9 +75,9 @@ function guidanceFor(stepIds: string[]) {
   };
 }
 
-function coachWith(handler: Handler, timeout?: number) {
-  const { client, calls } = clientWith(handler, timeout);
-  return { coach: new FallbackCoach(new ClaudeCoach({ model: "claude-opus-5-5", timeoutMs: 2_000, client })), calls };
+/** Matches the schema, says nothing: what a model returns when it gives up politely. */
+function blankGuidanceFor(stepIds: string[]) {
+  return { steps: stepIds.map((stepId) => ({ stepId, summary: "   ", bridge: null, exercises: [], skip: [] })) };
 }
 
 describe("ClaudeCoach through FallbackCoach", () => {
@@ -117,6 +123,7 @@ describe("ClaudeCoach through FallbackCoach", () => {
     ["text that isn't JSON", () => message("Sure! Here is your plan."), "invalid_output"],
     ["JSON in the wrong shape", () => message(JSON.stringify({ advice: "learn things" })), "invalid_output"],
     ["guidance for unknown steps only", () => message(JSON.stringify(guidanceFor(["skill-999999"]))), "invalid_output"],
+    ["guidance with no text in it", () => message(JSON.stringify(blankGuidanceFor(steps.map((s) => s.id)))), "invalid_output"],
   ];
 
   for (const [name, handler, reason] of failures) {
@@ -134,10 +141,25 @@ describe("ClaudeCoach through FallbackCoach", () => {
       new Promise((_resolve, reject) => {
         signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
       });
-    const { client } = clientWith(hang, 50);
-    const coach = new FallbackCoach(new ClaudeCoach({ model: "claude-opus-5-5", timeoutMs: 50, client }));
+    const { coach, calls } = coachWith(hang, 50);
     const result = await coach.personalize(steps, context);
     assert.equal(result.personalization.reason, "timeout");
+    assert.equal(calls.length, 1, "no second attempt after a timeout");
+  });
+
+  test("a blank entry is filled by rules while usable entries stay Claude's", async () => {
+    const [first, second] = [steps[0]!.id, steps[1]!.id];
+    const answer = { steps: [...guidanceFor([first]).steps, ...blankGuidanceFor([second]).steps] };
+    const { coach } = coachWith(() => message(JSON.stringify(answer)));
+    const result = await coach.personalize(steps, context);
+    assert.equal(result.guidance[first]!.source, "llm");
+    assert.equal(result.guidance[second]!.source, "rules");
+  });
+
+  test("makes one attempt, so the fallback never waits longer than the timeout", async () => {
+    const { coach, calls } = coachWith(() => apiError(529, "overloaded_error"));
+    await coach.personalize(steps, context);
+    assert.equal(calls.length, 1);
   });
 
   test("an empty path makes no API call", async () => {
@@ -146,6 +168,22 @@ describe("ClaudeCoach through FallbackCoach", () => {
     assert.deepEqual(result.guidance, {});
     assert.equal(calls.length, 0);
   });
+});
+
+test("missing credentials fall back before any request is sent", async () => {
+  // The SDK throws this class when it finds no key, token or profile. Building a client
+  // without credentials would depend on the machine, so the error is raised directly.
+  const noCredentials = new Anthropic.CredentialsError("Could not resolve authentication method.");
+  assert.equal(classifyLlmError(noCredentials), "no_credentials");
+
+  const unauthenticated: Coach = {
+    async personalize() {
+      throw noCredentials;
+    },
+  };
+  const result = await new FallbackCoach(unauthenticated).personalize(steps, context);
+  assert.deepEqual(result.personalization, { source: "fallback", model: null, reason: "no_credentials" });
+  assert.equal(Object.keys(result.guidance).length, steps.length);
 });
 
 test("LLM_MODE=off uses rules and says so", async () => {
