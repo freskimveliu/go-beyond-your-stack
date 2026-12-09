@@ -1,7 +1,7 @@
 import { EXTRA_PREREQUISITES } from "./catalog.ts";
-import type { GapAnalysis, SkillGap, Transfer } from "./gap-analysis.ts";
+import type { GapAnalysis, Transfer } from "./gap-analysis.ts";
 import type { Goal } from "./goals.ts";
-import type { Level } from "./levels.ts";
+import { levelsClimbed, type Level } from "./levels.ts";
 import type { SkillGraph } from "./skill-graph.ts";
 
 /** Advice for one step, written by the coach (Claude, or the rule-based fallback). */
@@ -69,33 +69,34 @@ export function stepIdFor(skillId: number): string {
  */
 export function planPath(analysis: GapAnalysis, graph: SkillGraph, hoursPerWeek: number): PlannedPath {
   const gapIds = new Set(analysis.gaps.map((gap) => gap.skillId));
-  const prerequisitesOf = new Map<number, number[]>(
-    analysis.gaps.map((gap) => [gap.skillId, prerequisiteIds(gap.skillId, graph).filter((id) => gapIds.has(id))]),
-  );
-
-  const ordered: SkillGap[] = [];
-  const placed = new Set<number>();
-  const pending = [...analysis.gaps];
-  while (pending.length > 0) {
-    const index = pending.findIndex((gap) => prerequisitesOf.get(gap.skillId)!.every((id) => placed.has(id)));
-    // A cycle in hand-written prerequisites must not hang the planner: fall back to goal order.
-    const [gap] = pending.splice(index === -1 ? 0 : index, 1);
-    ordered.push(gap!);
-    placed.add(gap!.skillId);
-  }
-
-  const steps = ordered.map((gap): PathStep => ({
-    id: stepIdFor(gap.skillId),
-    skillId: gap.skillId,
-    skill: gap.skill,
-    fromLevel: gap.currentLevel,
-    targetLevel: gap.targetLevel,
-    estimatedHours: gap.estimatedHours,
-    prerequisites: prerequisitesOf.get(gap.skillId)!.map(stepIdFor),
-    transfer: gap.transfer,
-    activities: activitiesFor(gap.skill, gap.currentLevel, gap.targetLevel),
-    guidance: null,
+  // Only prerequisites the developer still has to learn can hold a step back.
+  const pending = analysis.gaps.map((gap) => ({
+    gap,
+    prerequisites: prerequisiteIds(gap.skillId, graph).filter((id) => gapIds.has(id)),
   }));
+
+  const steps: PathStep[] = [];
+  const placed = new Set<number>();
+  while (pending.length > 0) {
+    const ready = pending.findIndex(({ prerequisites }) => prerequisites.every((id) => placed.has(id)));
+    // A cycle in hand-written prerequisites must not hang the planner: fall back to goal order.
+    const [next] = pending.splice(Math.max(ready, 0), 1);
+    if (!next) break;
+    const { gap, prerequisites } = next;
+    placed.add(gap.skillId);
+    steps.push({
+      id: stepIdFor(gap.skillId),
+      skillId: gap.skillId,
+      skill: gap.skill,
+      fromLevel: gap.currentLevel,
+      targetLevel: gap.targetLevel,
+      estimatedHours: gap.estimatedHours,
+      prerequisites: prerequisites.map(stepIdFor),
+      transfer: gap.transfer,
+      activities: activitiesFor(gap.skill, gap.currentLevel, gap.targetLevel),
+      guidance: null,
+    });
+  }
 
   const totalHours = steps.reduce((sum, step) => sum + step.estimatedHours, 0);
   return { steps, totalHours, estimatedWeeks: weeksFor(totalHours, hoursPerWeek) };
@@ -122,9 +123,5 @@ const ACTIVITIES_BY_LEVEL: Record<Level, (skill: string) => string> = {
 
 /** One activity per level climbed, so a step from 2 → 4 gets the level 3 and 4 activities. */
 export function activitiesFor(skill: string, fromLevel: number, targetLevel: Level): string[] {
-  const activities: string[] = [];
-  for (let level = fromLevel + 1; level <= targetLevel; level++) {
-    activities.push(ACTIVITIES_BY_LEVEL[level as Level](skill));
-  }
-  return activities;
+  return levelsClimbed(fromLevel, targetLevel).map((level) => ACTIVITIES_BY_LEVEL[level](skill));
 }

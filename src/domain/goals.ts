@@ -8,7 +8,7 @@ export const TargetSkillSchema = z.object({
   skillId: z.number().int(),
   level: LevelSchema,
 });
-export type TargetSkill = { skillId: number; level: Level };
+export type TargetSkill = z.infer<typeof TargetSkillSchema>;
 
 export const GoalKindSchema = z.enum(["role", "stack", "project"]);
 export type GoalKind = z.infer<typeof GoalKindSchema>;
@@ -70,8 +70,14 @@ export function resolveGoal(input: GoalInput, graph: SkillGraph): Goal {
       };
     }
     case "project": {
-      const targets = dedupeTargets(goal.targets.map((t) => ({ skillId: graph.require(t.skillId).id, level: t.level as Level })));
-      return { kind: "project", title: goal.title, description: goal.description || null, targets, input: goal };
+      for (const target of goal.targets) graph.require(target.skillId);
+      return {
+        kind: "project",
+        title: goal.title,
+        description: goal.description || null,
+        targets: dedupeTargets(goal.targets),
+        input: goal,
+      };
     }
   }
 }

@@ -174,6 +174,18 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Commits:** see `git log --grep="Decision: D13$"`
 - **Looking back:**
 
+### D14. Schemas own the types, routes are versioned plugins, one place maps errors
+
+- **When:** 2026-12-09
+- **Area:** architecture, interface
+- **Context:** the first build worked but took shortcuts a reader of idiomatic TypeScript would mark. `Level` was a hand-written union beside a looser schema, so parsed input was cast in four places. All routes and the error handler sat in one file. Only `/health` declared a response, against the rule in `CLAUDE.md`. The URLs had no version. I asked for the code to be structured the way an expert in this stack would do it.
+- **Options considered:** leave it and note the debt; add response schemas only; restructure the HTTP layer and derive the types.
+- **Choice:** `Level`, `SkillLevel`, `TargetSkill` and the profile inputs are inferred from their Zod schemas, and the service takes validated input instead of parsing it again. The HTTP layer is three Fastify plugins (`catalog`, `profiles`, `paths`) registered under `/api/v1`, a `schemas.ts` whose response schemas are checked against the domain types with `satisfies`, and an `errors.ts` that alone picks status codes, also for unknown routes. The store prepares its statements once. `DELETE /api/v1/profiles/:id` is new and cascades to paths and completions.
+- **Why:** the compiler now catches a response that drifts from its domain type, and Zod strips anything undeclared before it leaves. A breaking change can ship as `/api/v2` beside `/api/v1`. Trade-off: response shapes are written twice, as domain interfaces and as schemas, with the compiler keeping them in step.
+- **Agent's role:** Claude Code proposed the split and wrote it, with the existing tests as the safety net: they pass unchanged apart from the URL prefix. I asked for the restructure, for versioned endpoints and for a way to delete profiles.
+- **Commits:** see `git log --grep="Decision: D14$"`
+- **Looking back:**
+
 ## Anything else
 
 - **Real API check (2026-12-09):** after the fake-API tests, I ran one path against the real API with my own key. A 6-step full-stack path for a PHP/Laravel profile took 27 s at effort `low`, and Claude wrote guidance for all 6 steps with no fallback. The bridges were specific (Eloquent → Prisma/Drizzle, Blade layouts → `layout.tsx`, MySQL `ON DUPLICATE KEY` → Postgres `ON CONFLICT`), and the Next.js step picked up my Vue.js skill (Nuxt). 27 s is within the 45 s timeout but long to wait in a UI. Next I'd plan the path right away and stream the guidance in afterwards.
