@@ -24,9 +24,11 @@ Open <http://127.0.0.1:3000> for the web UI. Data goes to `./learning-paths.db` 
 Claude personalizes each step. The SDK finds credentials on its own:
 
 ```bash
-ant auth login       # or: export ANTHROPIC_API_KEY=...
+ant auth login       # or: export ANTHROPIC_API_KEY=...  (or put it in .env, see .env.example)
 npm run dev
 ```
+
+`npm run dev` and `npm start` load `.env` when it exists (Node's `--env-file-if-exists`). `.env` is git-ignored.
 
 Without credentials the service still works. Every path gets rule-based guidance, and the UI shows why (for example "Rule-based guidance: no valid API credentials"). To force that mode, set `LLM_MODE=off`.
 

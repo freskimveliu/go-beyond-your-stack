@@ -11,9 +11,9 @@
     "build:css": "tailwindcss -i src/ui/styles.css -o public/styles.css --minify",
     "watch:css": "tailwindcss -i src/ui/styles.css -o public/styles.css --watch",
     "prestart": "npm run build:css",
-    "start": "node src/server.ts",
+    "start": "node --env-file-if-exists=.env src/server.ts",
     "predev": "npm run build:css",
-    "dev": "node --watch src/server.ts",
+    "dev": "node --env-file-if-exists=.env --watch src/server.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test"
