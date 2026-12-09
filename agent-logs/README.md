@@ -15,9 +15,9 @@ The main session was compacted once (the context ran out). The log keeps the mes
 - Claude Code's internal records: API request blobs, account and organization IDs, credential metadata, file-history backups and injected context.
 - Thinking blocks and images. The images were screenshots of my browser and of a private chat with the organizer.
 - Two tool outputs, replaced by a note: a listing of my other local projects and a page with my personal profile data.
-- Home and temp paths (shown as `~` and `<tmp>`), email addresses, API keys, GitHub tokens, my name and the organizer's name. UUIDs are replaced by placeholders like `uuid-0001`; the same ID always gets the same placeholder.
-
-My GitHub handle stays in, because it's in the repo URL anyway.
+- Home and temp paths (shown as `~` and `<tmp>`), email addresses, my local username (also my GitHub handle, so repo URLs read `github.com/[redacted]/…`), my name, the organizer's name and the names of my other local projects.
+- Secret-shaped strings: Anthropic, OpenAI-style, GitHub, AWS, Slack and npm tokens, `Bearer` headers, credentials in URLs and `*_KEY=` / `*_TOKEN=` / `*_SECRET=` / `*_PASSWORD=` values. The script prints how many it replaced. In this session they were all test strings and placeholders; the real API key was only ever read inside a process, never printed.
+- UUIDs, replaced by placeholders like `uuid-0001`. The same ID always gets the same placeholder.
 
 ## Re-running
 

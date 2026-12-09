@@ -8,7 +8,8 @@
  * Claude Code's internal records (API request blobs, account and credential
  * metadata, file backups, injected context), thinking blocks and images. Then
  * scrubs home and temp paths, emails, UUIDs (replaced by stable placeholders so
- * the structure still links up), API tokens, the git user's name and any
+ * the structure still links up), API keys and tokens of common shapes, the
+ * local username, the git user's name and any
  * `--redact` terms (case-insensitive). `--drop` removes whole tool outputs that
  * match a pattern, for listings or pages that shouldn't be published at all.
  * Writes a scrubbed .jsonl and a readable .md per input.
@@ -29,20 +30,51 @@ interface Exported {
 
 const MAX_RESULT_CHARS_IN_MARKDOWN = 1_500;
 
-export function scrubber(extraTerms: readonly string[]): (text: string) => string {
+/** Secret shapes, most specific first. Each match is replaced and counted. */
+const SECRET_RULES: readonly (readonly [label: string, pattern: RegExp, replacement: string])[] = [
+  ["anthropic key", /sk-ant-[A-Za-z0-9_-]+/g, "[api-key]"],
+  ["openai-style key", /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}/g, "[api-key]"],
+  ["github token", /\b(?:gh[pousr]_[A-Za-z0-9*]{4,}|github_pat_[A-Za-z0-9_]{20,})/g, "[github-token]"],
+  ["aws key id", /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, "[aws-key]"],
+  ["slack token", /\bxox[abprs]-[A-Za-z0-9-]{10,}/g, "[slack-token]"],
+  ["npm token", /\bnpm_[A-Za-z0-9]{30,}/g, "[npm-token]"],
+  ["bearer token", /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/g, "$1 [token]"],
+  ["url credentials", /(\w+:\/\/)[^/@\s"']+@/g, "$1[credentials]@"],
+  ["secret assignment", /\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z0-9_]*)=(?!\s|$|\.\.\.|\[)([^\s"'`]+)/g, "$1=[secret]"],
+];
+
+export interface Scrubber {
+  (text: string): string;
+  /** How many secrets of each kind were replaced so far. */
+  readonly secretCounts: ReadonlyMap<string, number>;
+}
+
+export function scrubber(extraTerms: readonly string[]): Scrubber {
   const home = homedir();
   const user = userInfo().username;
   const gitName = gitConfig("user.name");
-  const names = [...extraTerms, ...(gitName ? [gitName, ...gitName.split(/\s+/).filter((part) => part.length >= 3)] : [])];
+  const names = [
+    ...extraTerms,
+    // The local username also shows up outside paths (ls owner column, slugified folder names).
+    user,
+    ...(gitName ? [gitName, ...gitName.split(/\s+/).filter((part) => part.length >= 3)] : []),
+  ];
   const uuids = new Map<string, string>();
+  const secretCounts = new Map<string, number>();
 
-  return (text) => {
+  const scrub = (text: string): string => {
     let out = text
       .replaceAll(home, "~")
       .replaceAll(`-Users-${user}-`, "-home-")
-      .replace(/\/(?:private\/)?tmp\/claude-\d+/g, "<tmp>")
-      .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[api-key]")
-      .replace(/\bgh[pousr]_[A-Za-z0-9*]{4,}/g, "[github-token]")
+      .replaceAll(`-home-${user}-`, "-home-")
+      .replace(/\/(?:private\/)?tmp\/claude-\d+/g, "<tmp>");
+    for (const [label, pattern, replacement] of SECRET_RULES) {
+      out = out.replace(pattern, (...match) => {
+        secretCounts.set(label, (secretCounts.get(label) ?? 0) + 1);
+        return replacement.replace("$1", String(match[1] ?? ""));
+      });
+    }
+    out = out
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
       .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, (id) => {
         const key = id.toLowerCase();
@@ -50,10 +82,14 @@ export function scrubber(extraTerms: readonly string[]): (text: string) => strin
         return uuids.get(key)!;
       });
     for (const name of names) {
-      out = out.replace(new RegExp(`\\b${escapeRegExp(name)}\\b`, "gi"), "[redacted]");
+      // Terms of 5+ characters match anywhere, so "\\bName\\b" in a regex or "name-front-web" can't hide them.
+      // Shorter ones need word boundaries to avoid eating parts of ordinary words.
+      const body = escapeRegExp(name);
+      out = out.replace(new RegExp(name.length >= 5 ? body : `\\b${body}\\b`, "gi"), "[redacted]");
     }
     return out;
   };
+  return Object.assign(scrub, { secretCounts });
 }
 
 /** Applies `scrub` to every string inside a value, before it's serialized (so "\\n" escapes can't hide words). */
@@ -173,6 +209,10 @@ function main(): void {
     writeFileSync(join(values.out, `${name}.jsonl`), records.map((r) => JSON.stringify(r)).join("\n") + "\n");
     writeFileSync(join(values.out, `${name}.md`), toMarkdown(name, records));
     console.log(`${name}: ${records.length} messages`);
+  }
+  if (scrub.secretCounts.size > 0) {
+    console.warn("Replaced secret-shaped strings (check the source session too):");
+    for (const [label, count] of scrub.secretCounts) console.warn(`  ${label}: ${count}`);
   }
 }
 
