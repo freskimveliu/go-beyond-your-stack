@@ -4,7 +4,8 @@
  *   node scripts/export-session-log.ts <session.jsonl> [more.jsonl ...] --out agent-logs \
  *     [--redact "Some Name" ...] [--drop "regex" ...]
  *
- * Keeps only user and assistant messages (text, tool calls, tool results). Drops
+ * Keeps only user and assistant messages (text, tool calls, tool results),
+ * including what the developer typed while the agent was working. Drops
  * Claude Code's internal records (API request blobs, account and credential
  * metadata, file backups, injected context), thinking blocks and images. Then
  * scrubs home and temp paths, emails, UUIDs (replaced by stable placeholders so
@@ -25,6 +26,8 @@ interface Exported {
   type: "user" | "assistant";
   timestamp: string | null;
   sidechain: boolean;
+  /** Set on a message the developer sent while the agent was in the middle of a turn. */
+  midTurn?: true;
   content: Block[];
 }
 
@@ -147,20 +150,35 @@ function cleanBlock(block: Block, drop: readonly RegExp[] = []): Block | null {
   }
 }
 
+/** Who said what in a raw record, or null for one of Claude Code's internal records. */
+function spoken(record: Record<string, unknown>): Pick<Exported, "type" | "midTurn"> & { content: unknown } | null {
+  if ((record.type === "user" || record.type === "assistant") && !record.isMeta) {
+    return { type: record.type, content: (record.message as { content?: unknown } | undefined)?.content };
+  }
+  // A message typed while the agent was working isn't stored as a user turn. It is a queued
+  // command, a record kind that also carries task notifications and subagent reports.
+  const queued = record.type === "attachment" ? (record.attachment as Block & { origin?: { kind?: unknown } } | undefined) : undefined;
+  if (queued?.type === "queued_command" && queued.origin?.kind === "human") {
+    return { type: "user", midTurn: true, content: queued.prompt };
+  }
+  return null;
+}
+
 export function extract(jsonl: string, drop: readonly RegExp[] = []): Exported[] {
   const records: Exported[] = [];
   for (const line of jsonl.split("\n")) {
     if (!line.trim()) continue;
     const record = JSON.parse(line) as Record<string, unknown>;
-    if ((record.type !== "user" && record.type !== "assistant") || record.isMeta) continue;
-    const message = record.message as { content?: unknown } | undefined;
-    const raw = typeof message?.content === "string" ? [{ type: "text", text: message.content }] : (message?.content as Block[] | undefined) ?? [];
+    const said = spoken(record);
+    if (!said) continue;
+    const raw = typeof said.content === "string" ? [{ type: "text", text: said.content }] : (said.content as Block[] | undefined) ?? [];
     const content = raw.map((b) => cleanBlock(b, drop)).filter((b): b is Block => b !== null);
     if (content.length === 0) continue;
     records.push({
-      type: record.type,
+      type: said.type,
       timestamp: typeof record.timestamp === "string" ? record.timestamp : null,
       sidechain: record.isSidechain === true,
+      ...(said.midTurn && { midTurn: true }),
       content,
     });
   }
@@ -173,7 +191,8 @@ function toMarkdown(title: string, records: readonly Exported[]): string {
     for (const block of record.content) {
       if (block.type === "text" && typeof block.text === "string" && block.text.trim()) {
         const who = record.type === "user" ? "**Developer**" : "**Claude Code**";
-        lines.push(`${who} · ${record.timestamp ?? ""}`, "", block.text.trim(), "");
+        const when = record.midTurn ? "sent while Claude Code was working · " : "";
+        lines.push(`${who} · ${when}${record.timestamp ?? ""}`, "", block.text.trim(), "");
       } else if (block.type === "tool_use") {
         const input = JSON.stringify(block.input);
         lines.push(`> 🔧 \`${String(block.name)}\` ${input.length > 300 ? `${input.slice(0, 300)}…` : input}`, "");

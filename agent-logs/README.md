@@ -4,11 +4,13 @@ These are the Claude Code sessions that built this project, exported by `scripts
 
 | File | What it is |
 | --- | --- |
-| `session-01.md` | The main session, readable: messages, tool calls, and tool output cut to 1,500 characters. |
+| `session-01.md` | The session that built the first version, readable: messages, tool calls, and tool output cut to 1,500 characters. |
 | `session-01.jsonl` | The same session as JSON lines, with full tool output. |
 | `session-02-subagent.*` | A web-fetch subagent that read the challenge pages. |
 
 The main session was compacted once (the context ran out). The log keeps the messages from both sides of the compaction.
+
+Messages I typed while the agent was in the middle of a turn are marked "sent while Claude Code was working" in the `.md` and `"midTurn": true` in the `.jsonl`. Claude Code stores these apart from ordinary turns, and the first export left them out. It also stopped 22 minutes before the session ended. Both are fixed in this export.
 
 ## What the export removes
 

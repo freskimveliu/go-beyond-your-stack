@@ -25,6 +25,28 @@ test("keeps conversation and tool calls, drops internal records, thinking and im
   assert.match(String(records[2]!.content[0]!.content), /removed from this export/);
 });
 
+test("keeps what the developer typed while the agent was working, and no other queued record", () => {
+  const queued = (attachment: object) => line({ type: "attachment", timestamp: "t3", attachment: { type: "queued_command", commandMode: "prompt", ...attachment } });
+  const jsonl = [
+    queued({ origin: { kind: "human" }, prompt: "use Tailwind for the UI" }),
+    queued({ origin: { kind: "human" }, prompt: [{ type: "text", text: "see this" }, { type: "image", source: { data: "AAAA" } }] }),
+    queued({ origin: { kind: "peer", body: "subagent report" }, prompt: "a subagent's report" }),
+    queued({ origin: { kind: "task-notification" }, commandMode: "task-notification", prompt: "<task-notification>done</task-notification>" }),
+    line({ type: "attachment", attachment: { type: "hook_success", stdout: "ok" } }),
+  ].join("\n");
+
+  assert.deepEqual(extract(jsonl), [
+    { type: "user", timestamp: "t3", sidechain: false, midTurn: true, content: [{ type: "text", text: "use Tailwind for the UI" }] },
+    {
+      type: "user",
+      timestamp: "t3",
+      sidechain: false,
+      midTurn: true,
+      content: [{ type: "text", text: "see this" }, { type: "text", text: "[image removed]" }],
+    },
+  ]);
+});
+
 test("scrubs paths, emails, tokens, ids and names, even right after an escaped newline", () => {
   const scrub = scrubber(["Jane Example", "Jane"]);
   const record = {
