@@ -241,6 +241,17 @@ describe("input errors", () => {
     await app.close();
   });
 
+  test("a skill listed twice keeps its highest level", async () => {
+    const app = await appWith(null);
+    const twice = [
+      { skillId: id("PHP"), level: 5 },
+      { skillId: id("PHP"), level: 1 },
+    ];
+    const response = await app.inject({ method: "POST", url: "/api/profiles", payload: { ...phpDeveloper, skills: twice } });
+    assert.deepEqual(response.json().skills, [{ skillId: id("PHP"), level: 5 }]);
+    await app.close();
+  });
+
   test("health check", async () => {
     const app = await appWith(null);
     assert.deepEqual((await app.inject({ method: "GET", url: "/health" })).json(), { status: "ok" });

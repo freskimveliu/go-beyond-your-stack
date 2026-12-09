@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Coach, CoachContext } from "./agent/coach.ts";
 import { NotFoundError } from "./domain/errors.ts";
 import { analyzeGaps, type GapAnalysis } from "./domain/gap-analysis.ts";
-import { GoalInputSchema, resolveGoal } from "./domain/goals.ts";
+import { GoalInputSchema, dedupeTargets, resolveGoal } from "./domain/goals.ts";
 import { planPath, type LearningPath, type PathStep } from "./domain/learning-path.ts";
 import {
   GapOverridesSchema,
@@ -187,10 +187,10 @@ export class LearningService {
     }
   }
 
+  /** Rejects skills that aren't in the graph. A skill listed twice keeps its highest level. */
   #validSkills(skills: readonly SkillLevel[]): SkillLevel[] {
-    const byId = new Map<number, SkillLevel>();
-    for (const skill of skills) byId.set(this.#graph.require(skill.skillId).id, { ...skill });
-    return [...byId.values()];
+    for (const skill of skills) this.#graph.require(skill.skillId);
+    return dedupeTargets(skills);
   }
 
   #coachContext(profile: Profile): CoachContext {
