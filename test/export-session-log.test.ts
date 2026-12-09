@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { homedir } from "node:os";
+import { test } from "node:test";
+import { extract, scrubDeep, scrubber } from "../scripts/export-session-log.ts";
+
+const line = (record: object) => JSON.stringify(record);
+
+test("keeps conversation and tool calls, drops internal records, thinking and images", () => {
+  const jsonl = [
+    line({ type: "api-request", account: { id: "secret" } }),
+    line({ type: "user", isMeta: true, message: { content: "injected context" } }),
+    line({ type: "user", timestamp: "t1", message: { content: [{ type: "text", text: "hi" }, { type: "image", source: { data: "AAAA" } }] } }),
+    line({
+      type: "assistant",
+      timestamp: "t2",
+      message: { content: [{ type: "thinking", thinking: "x", signature: "sig" }, { type: "tool_use", id: "toolu_1", name: "Bash", input: { command: "ls" } }] },
+    }),
+    line({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "secret listing" }] } }),
+  ].join("\n");
+
+  const records = extract(jsonl, [/secret listing/]);
+  assert.equal(records.length, 3);
+  assert.deepEqual(records[0]!.content, [{ type: "text", text: "hi" }, { type: "text", text: "[image removed]" }]);
+  assert.deepEqual(records[1]!.content, [{ type: "tool_use", id: "toolu_1", name: "Bash", input: { command: "ls" } }]);
+  assert.match(String(records[2]!.content[0]!.content), /removed from this export/);
+});
+
+test("scrubs paths, emails, tokens, ids and names, even right after an escaped newline", () => {
+  const scrub = scrubber(["Jane Example", "Jane"]);
+  const record = {
+    text: `cd ${homedir()}/x; mail jane@example.com; key sk-ant-abc_123; token gho_abcd1234`,
+    nested: ["Full name\nJane Example", "id 123e4567-e89b-12d3-a456-426614174000 and 123E4567-E89B-12D3-A456-426614174000"],
+  };
+  const out = JSON.stringify(scrubDeep(record, scrub));
+  for (const leak of [homedir(), "jane@example.com", "sk-ant-abc", "gho_abcd", "Jane", "123e4567"]) {
+    assert.ok(!out.includes(leak), `${leak} should be scrubbed`);
+  }
+  assert.match(out, /uuid-0001 and uuid-0001/, "the same id maps to the same placeholder");
+});

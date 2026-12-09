@@ -106,4 +106,7 @@ test/          node:test suites
 
 ## Agent setup
 
+The Claude Code sessions that built this are in [`agent-logs/`](agent-logs/), scrubbed of personal data by `scripts/export-session-log.ts`. Decisions are in [`.worklog/README.md`](.worklog/README.md), and each commit that carries one has a `Decision: Dn` trailer.
+
+
 The project was built with Claude Code. [`CLAUDE.md`](CLAUDE.md) holds the rules the agent follows: stack constraints, layout, work log and commit trailers, no secrets and LLM fallbacks. [`.claude/settings.json`](.claude/settings.json) denies force-push, rebase, amend, hard reset and reading `.env`.

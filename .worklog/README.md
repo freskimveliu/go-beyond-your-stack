@@ -124,6 +124,18 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Commits:** see `git log --grep="Decision: D9"`
 - **Looking back:**
 
+### D10. Publish the agent session logs, scrubbed by a script
+
+- **When:** 2026-12-09
+- **Area:** process, privacy
+- **Context:** the submission asks for the agent's session logs. The raw Claude Code `.jsonl` is about 7 MB. Besides the conversation it holds account and organization IDs, credential metadata, API request blobs, file backups, 26 screenshots (one of a private chat with the organizer) and tool output that listed my other local projects.
+- **Options considered:** export by hand and edit in a text editor; share the raw file; write a small export script with tests.
+- **Choice:** `scripts/export-session-log.ts`. It keeps only user and assistant messages (text, tool calls, tool results), drops thinking and images, and scrubs every string before serializing it: home and temp paths, emails, `sk-ant-` keys, GitHub tokens, the git user's name, `--redact` terms (case-insensitive), and UUIDs mapped to stable placeholders. `--drop` replaces whole tool outputs that match a pattern. It writes a `.jsonl` and a readable `.md` into `agent-logs/`.
+- **Why:** the session keeps going after the first export, so I'll export it again before submitting. A script makes that repeatable, and its tests pin down the scrubbing rules. The first version scrubbed the serialized JSON, and a name right after a `\n` escape slipped through the word-boundary match. Scrubbing the values before `JSON.stringify` fixed that, and there's a test for it.
+- **Agent's role:** Claude Code wrote the script, ran it, grep-scanned the output for my name, email, paths, tokens, the organizer's name, my local project names and profile data, fixed the leaks it found, and listed what was left (tool paths under `~`, my public GitHub handle).
+- **Commits:** see `git log --grep="Decision: D10"`
+- **Looking back:**
+
 ## Anything else
 
 - **Real API check (2026-12-09):** after the fake-API tests, I ran one path against the real API with my own key. A 6-step full-stack path for a PHP/Laravel profile took 27 s at effort `low`, and Claude wrote guidance for all 6 steps with no fallback. The bridges were specific (Eloquent → Prisma/Drizzle, Blade layouts → `layout.tsx`, MySQL `ON DUPLICATE KEY` → Postgres `ON CONFLICT`), and the Next.js step picked up my Vue.js skill (Nuxt). 27 s is within the 45 s timeout but long to wait in a UI. Next I'd plan the path right away and stream the guidance in afterwards.
