@@ -40,4 +40,16 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Commits:** see `git log --grep="Decision: D2"`
 - **Looking back:**
 
+### D3. Goals resolve to explicit target skills; prior knowledge lowers the price of a gap
+
+- **When:** 2026-12-09
+- **Area:** data, domain
+- **Context:** a goal can be a role, a stack or a project, but gap analysis needs one shape. The skill graph only has parent links, so it can't say that Laravel experience helps with Express.js. The brief asks for gaps "starting from the skill graph", and the challenge page hints at "what to skip because you already know it".
+- **Options considered:** ask the LLM for the gaps every time; keep a list of target skills per goal and subtract the known skills; the same subtraction plus a transfer model that lowers the cost of a gap when a related skill is known.
+- **Choice:** every goal resolves to a list of `{skillId, level}` targets. Roles come from a small role catalog, a stack is the skill plus its ancestors and common companions, and a project lists its skills. Gaps are the targets minus known levels, priced in hours per level. A gap is cheaper when the developer knows an ancestor (JavaScript → TypeScript, up to 50%) or a member of the same concept family (Laravel → Express.js, MySQL → PostgreSQL), scaled by level. Each transfer carries a sentence saying what to skim.
+- **Why:** the result is deterministic, so it's testable and the same with or without an LLM. The catalog is plain data keyed by skill name, and a test fails if a name drifts from `skills.json`. Trade-off: the families and hour figures are my judgment, not measured, and the catalog only covers common roles. Project goals and manual "add skill" fill the rest.
+- **Agent's role:** Claude Code proposed the target-list model and the transfer rule and wrote the catalog and tests. It flagged the skill graph's quirks: the parent of MS 365 appears after its child, and Jira sits under Project Management.
+- **Commits:** see `git log --grep="Decision: D3"`
+- **Looking back:**
+
 ## Anything else
