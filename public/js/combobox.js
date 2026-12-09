@@ -25,6 +25,7 @@ let lists = 0;
  *   onCommit?: () => void,
  * }} options `suggest("")` returns every choice. `onCommit` runs when Enter is pressed
  *   with the list closed, that is on a value that was already chosen; without it Enter is left to the form.
+ * @returns {{ focus: () => void }} `focus` puts the cursor in the field without opening the list.
  */
 export function mountCombobox(input, { suggest, onCommit }) {
   const host = input.parentElement;
@@ -109,9 +110,10 @@ export function mountCombobox(input, { suggest, onCommit }) {
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  let quiet = false;
   input.addEventListener("focus", () => {
     input.select();
-    open(false);
+    if (!quiet) open(false);
   });
   input.addEventListener("click", () => {
     if (list.hidden) open(false);
@@ -149,6 +151,15 @@ export function mountCombobox(input, { suggest, onCommit }) {
       }
     }
   });
+
+  return {
+    focus: () => {
+      // The focus event fires inside focus(), so the flag covers exactly this call.
+      quiet = true;
+      input.focus();
+      quiet = false;
+    },
+  };
 }
 
 /**

@@ -88,9 +88,11 @@ export function mountSkillPicker({ input, level, button, onAdd }) {
   async function add() {
     await onAdd(skillFromInput(input).id, parseLevel(level.value));
     input.value = "";
+    // Back to the search field, ready for the next skill, after the Add button took focus.
+    combobox.focus();
   }
+  const combobox = mountCombobox(input, { suggest: suggestSkills, onCommit: () => void guarded(add, button) });
   button.addEventListener("click", () => void guarded(add, button));
-  mountCombobox(input, { suggest: suggestSkills, onCommit: () => void guarded(add, button) });
   return {
     flush: async () => {
       if (input.value.trim()) await add();
