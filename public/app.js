@@ -232,7 +232,7 @@ function fillForm(profile) {
 }
 
 async function refreshProfilePicker(selectedId) {
-  const profiles = await api("GET", "/api/profiles");
+  const profiles = await api("GET", "/api/v1/profiles");
   $("#profile-picker").replaceChildren(
     el("option", { value: "" }, "New profile…"),
     ...profiles.map((p) => el("option", { value: p.id, selected: p.id === selectedId }, `${p.name} → ${p.goal}`)),
@@ -241,7 +241,7 @@ async function refreshProfilePicker(selectedId) {
 
 async function selectProfile(id) {
   history.replaceState(null, "", id ? `#${id}` : location.pathname);
-  state.profile = id ? await api("GET", `/api/profiles/${id}`) : null;
+  state.profile = id ? await api("GET", `/api/v1/profiles/${id}`) : null;
   $("#profile-picker").value = id ?? "";
   fillForm(state.profile);
   $("#welcome").hidden = Boolean(state.profile);
@@ -263,8 +263,8 @@ async function saveProfile(event) {
       goal: goalFromForm(),
     };
     const saved = state.profile
-      ? await api("PATCH", `/api/profiles/${state.profile.id}`, body)
-      : await api("POST", "/api/profiles", body);
+      ? await api("PATCH", `/api/v1/profiles/${state.profile.id}`, body)
+      : await api("POST", "/api/v1/profiles", body);
     await refreshProfilePicker(saved.id);
     await selectProfile(saved.id);
   });
@@ -274,7 +274,7 @@ async function saveProfile(event) {
 
 async function updateOverrides(change) {
   const next = change(state.profile.gapOverrides);
-  state.profile = await api("PATCH", `/api/profiles/${state.profile.id}`, { gapOverrides: next });
+  state.profile = await api("PATCH", `/api/v1/profiles/${state.profile.id}`, { gapOverrides: next });
   await Promise.all([renderGaps(), loadPath()]);
 }
 
@@ -338,7 +338,7 @@ function gapRow(gap) {
 }
 
 async function renderGaps() {
-  const analysis = await api("GET", `/api/profiles/${state.profile.id}/gaps`);
+  const analysis = await api("GET", `/api/v1/profiles/${state.profile.id}/gaps`);
   $("#gaps-summary").textContent =
     `${analysis.goal.title} · ${analysis.gaps.length} skill(s) to learn · about ${analysis.totalHours} h`;
   $("#gaps-list").replaceChildren(
@@ -412,7 +412,7 @@ async function addGap(event) {
 
 async function loadPath() {
   try {
-    renderPath(await api("GET", `/api/profiles/${state.profile.id}/path`));
+    renderPath(await api("GET", `/api/v1/profiles/${state.profile.id}/path`));
   } catch (error) {
     if (error.status !== 404) throw error;
     renderPath(null);
@@ -424,7 +424,7 @@ async function planPath(button) {
   button.replaceChildren(icon("spinner", "size-4 animate-spin"), "Asking the coach…");
   await guarded(button, async () => {
     try {
-      const result = await api("POST", `/api/profiles/${state.profile.id}/path`);
+      const result = await api("POST", `/api/v1/profiles/${state.profile.id}/path`);
       renderPath({ ...result, stale: false });
       const banner = $("#change-banner");
       banner.textContent = result.change ? result.change.summary : "";
@@ -437,8 +437,8 @@ async function planPath(button) {
 
 async function completeStep(button, stepId) {
   await guarded(button, async () => {
-    const result = await api("POST", `/api/profiles/${state.profile.id}/path/steps/${stepId}/complete`);
-    state.profile = await api("GET", `/api/profiles/${state.profile.id}`);
+    const result = await api("POST", `/api/v1/profiles/${state.profile.id}/path/steps/${stepId}/complete`);
+    state.profile = await api("GET", `/api/v1/profiles/${state.profile.id}`);
     fillForm(state.profile);
     renderPath(result);
     await renderGaps();
@@ -696,7 +696,7 @@ function pickNextGoal() {
 // ---------- Start ----------
 
 async function init() {
-  const [skills, roles] = await Promise.all([api("GET", "/api/skills"), api("GET", "/api/roles")]);
+  const [skills, roles] = await Promise.all([api("GET", "/api/v1/skills"), api("GET", "/api/v1/roles")]);
   state.skillById = new Map(skills.map((s) => [s.id, s]));
   state.skillByName = new Map(skills.map((s) => [s.name.toLowerCase(), s]));
   $("#skill-options").replaceChildren(...skills.map((s) => el("option", { value: s.name })));

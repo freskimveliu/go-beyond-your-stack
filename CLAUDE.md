@@ -30,7 +30,8 @@ If `node --version` is below 24, use the version in `.nvmrc` (`nvm use`).
 - `src/domain/`: pure logic, with no I/O and no Fastify. It covers the skill graph, goals, gap analysis, learning path and progress. Most tests live here.
 - `src/agent/`: the LLM feature. Every LLM call has a deterministic fallback, and the result records which one produced it (`source: "llm" | "fallback"`) and why.
 - `src/storage/`: SQLite repositories.
-- `src/http/`: Fastify app and routes. Routes stay thin and call domain functions.
+- `src/service.ts`: the use cases. Each method loads what it needs, runs domain logic and saves. It takes input the HTTP layer has already validated.
+- `src/http/`: `app.ts` builds the Fastify app; `routes/` holds one plugin per resource, registered under `/api/v1`; `schemas.ts` holds the response schemas, each checked against its domain type with `satisfies`; `errors.ts` is the only place that picks a status code. Routes stay thin and call the service.
 - `public/`: static single-page UI in plain JS, styled with Tailwind utility classes. `public/styles.css` is generated from `src/ui/styles.css` (`npm run build:css`) and git-ignored. Write class names as complete string literals so Tailwind can find them.
 - `data/skills.json`: the skill graph from the starter kit. Don't edit it.
 

@@ -74,28 +74,48 @@ npm run check        # both
 
 ## API
 
-All bodies are JSON. Inputs are validated with Zod: invalid input returns 400, an unknown skill or step 422, and a missing profile 404.
+Every route is under `/api/v1`, so a breaking change can ship as `/api/v2` beside it. Bodies are JSON. Requests and responses are both declared as Zod schemas: a response only contains the fields its schema names.
 
 | Method | Path | |
 |---|---|---|
-| `GET` | `/api/skills` | The skill graph |
-| `GET` | `/api/roles` | Role catalog |
-| `GET` / `POST` | `/api/profiles` | List or create profiles |
-| `GET` / `PATCH` | `/api/profiles/:id` | Read or update name, experience, hours, skills, goal and `gapOverrides` |
-| `GET` | `/api/profiles/:id/gaps` | Gap analysis |
-| `POST` | `/api/profiles/:id/path` | Plan a new path version (personalized), with the change from the last one |
-| `GET` | `/api/profiles/:id/path` | Current path, progress and `stale` |
-| `GET` | `/api/profiles/:id/progress` | Progress report and `stale` |
-| `POST` | `/api/profiles/:id/path/steps/:stepId/complete` | Mark a step done; raises the skill on the profile |
+| `GET` | `/api/v1/skills` | The skill graph |
+| `GET` | `/api/v1/roles` | Role catalog |
+| `GET` / `POST` | `/api/v1/profiles` | List or create profiles |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/profiles/:id` | Read, update or delete a profile. `PATCH` takes any of name, experience, hours, skills, goal and `gapOverrides`. `DELETE` also removes its paths and progress |
+| `GET` | `/api/v1/profiles/:id/gaps` | Gap analysis |
+| `POST` | `/api/v1/profiles/:id/path` | Plan a new path version (personalized), with the change from the last one |
+| `GET` | `/api/v1/profiles/:id/path` | Current path, progress and `stale` |
+| `GET` | `/api/v1/profiles/:id/progress` | Progress report and `stale` |
+| `POST` | `/api/v1/profiles/:id/path/steps/:stepId/complete` | Mark a step done; raises the skill on the profile |
 
-Example:
+Errors always look like `{ "error": "<code>", "message": "…" }`:
+
+| Status | When | `error` |
+|---|---|---|
+| 400 | The body or a parameter doesn't match its schema, or the JSON is malformed | `invalid_request` |
+| 404 | No such profile, path or route | `not_found` |
+| 413 | The body is over 1 MB | `payload_too_large` |
+| 422 | The request is well-formed but names an unknown skill, role or step | `unknown_skill`, `unknown_role`, `unknown_step` |
+
+A walk through the five capabilities with curl (needs `jq`):
 
 ```bash
-curl -s -X POST localhost:3000/api/profiles -H 'content-type: application/json' -d '{
+API=localhost:3000/api/v1
+ID=$(curl -s -X POST $API/profiles -H 'content-type: application/json' -d '{
   "name": "Sample", "yearsExperience": 8, "hoursPerWeek": 6,
   "skills": [{"skillId": 1, "level": 5}, {"skillId": 4, "level": 4}],
   "goal": {"kind": "stack", "skillId": 163}
-}'
+}' | jq -r .id)                                             # 1. profile: PHP 5, Laravel 4, goal Nest.js
+
+curl -s $API/profiles/$ID/gaps | jq '.gaps[] | {skill, estimatedHours}'            # 2. gaps
+curl -s -X POST $API/profiles/$ID/path | jq '.path.personalization, .progress.summary'  # 3. path, 5. coach
+STEP=$(curl -s $API/profiles/$ID/progress | jq -r .next.id)
+curl -s -X POST $API/profiles/$ID/path/steps/$STEP/complete | jq .progress.summary  # 4. step done, what's next
+
+curl -s -X PATCH $API/profiles/$ID -H 'content-type: application/json' \
+  -d '{"goal": {"kind": "role", "roleId": "fullstack-typescript"}}' > /dev/null
+curl -s $API/profiles/$ID/progress | jq .stale                                    # true: the goal changed
+curl -s -X POST $API/profiles/$ID/path | jq -r .change.summary                    # what the re-plan changed
 ```
 
 ## What leaves the machine
@@ -108,8 +128,8 @@ Only the LLM call does. It sends the developer's skill names and levels, years o
 src/domain/    pure logic: skill graph, catalog, goals, gaps, path, progress
 src/agent/     Claude coach, rule-based coach, fallback wrapper, error mapping
 src/storage/   node:sqlite store
-src/http/      Fastify app and routes
-src/service.ts use cases tying them together
+src/http/      Fastify app, route plugins (routes/), response schemas, error mapping
+src/service.ts use cases: load, run domain logic, save
 public/        web UI (plain ES modules; styles.css is built by Tailwind)
 src/ui/        Tailwind entry stylesheet
 data/          skills.json from the starter kit

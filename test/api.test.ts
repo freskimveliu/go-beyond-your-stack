@@ -52,7 +52,7 @@ describe("learning path API, end to end", () => {
   });
 
   test("creates a skill profile", async () => {
-    const response = await app.inject({ method: "POST", url: "/api/profiles", payload: phpDeveloper });
+    const response = await app.inject({ method: "POST", url: "/api/v1/profiles", payload: phpDeveloper });
     assert.equal(response.statusCode, 201);
     const profile = response.json();
     assert.equal(profile.goal.title, "Backend developer (Node.js)");
@@ -61,7 +61,7 @@ describe("learning path API, end to end", () => {
   });
 
   test("lists the gaps for the goal", async () => {
-    const gaps = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}/gaps` })).json();
+    const gaps = (await app.inject({ method: "GET", url: `/api/v1/profiles/${profileId}/gaps` })).json();
     assert.ok(gaps.gaps.some((g: { skill: string }) => g.skill === "Express.js"));
     assert.ok(gaps.met.some((m: { skill: string }) => m.skill === "JavaScript"));
   });
@@ -69,18 +69,18 @@ describe("learning path API, end to end", () => {
   test("removing and adding a gap skill changes the analysis", async () => {
     const patch = await app.inject({
       method: "PATCH",
-      url: `/api/profiles/${profileId}`,
+      url: `/api/v1/profiles/${profileId}`,
       payload: { gapOverrides: { added: [{ skillId: id("Redis"), level: 2 }], removed: [id("Nest.js")] } },
     });
     assert.equal(patch.statusCode, 200);
-    const gaps = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}/gaps` })).json();
+    const gaps = (await app.inject({ method: "GET", url: `/api/v1/profiles/${profileId}/gaps` })).json();
     const names = gaps.gaps.map((g: { skill: string }) => g.skill);
     assert.ok(names.includes("Redis"));
     assert.ok(!names.includes("Nest.js"));
   });
 
   test("plans a personalized learning path", async () => {
-    const response = await app.inject({ method: "POST", url: `/api/profiles/${profileId}/path` });
+    const response = await app.inject({ method: "POST", url: `/api/v1/profiles/${profileId}/path` });
     assert.equal(response.statusCode, 201);
     const { path, progress, change } = response.json();
     assert.equal(path.version, 1);
@@ -92,11 +92,11 @@ describe("learning path API, end to end", () => {
   });
 
   test("completing the next step moves progress forward and raises the skill", async () => {
-    const before = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}/progress` })).json();
+    const before = (await app.inject({ method: "GET", url: `/api/v1/profiles/${profileId}/progress` })).json();
     const nextStep = before.next;
     const response = await app.inject({
       method: "POST",
-      url: `/api/profiles/${profileId}/path/steps/${nextStep.id}/complete`,
+      url: `/api/v1/profiles/${profileId}/path/steps/${nextStep.id}/complete`,
     });
     assert.equal(response.statusCode, 200);
     const result = response.json();
@@ -105,7 +105,7 @@ describe("learning path API, end to end", () => {
     assert.notEqual(result.progress.next?.id, nextStep.id);
     assert.equal(result.stale, false, "finishing a step doesn't make the path stale");
 
-    const profile = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}` })).json();
+    const profile = (await app.inject({ method: "GET", url: `/api/v1/profiles/${profileId}` })).json();
     const skill = profile.skills.find((s: { skillId: number }) => s.skillId === nextStep.skillId);
     assert.equal(skill.level, nextStep.targetLevel);
   });
@@ -113,13 +113,13 @@ describe("learning path API, end to end", () => {
   test("changing the goal marks the path stale; re-planning explains the change and keeps progress", async () => {
     await app.inject({
       method: "PATCH",
-      url: `/api/profiles/${profileId}`,
+      url: `/api/v1/profiles/${profileId}`,
       payload: { goal: { kind: "role", roleId: "fullstack-typescript" } },
     });
-    const stale = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}/progress` })).json();
+    const stale = (await app.inject({ method: "GET", url: `/api/v1/profiles/${profileId}/progress` })).json();
     assert.equal(stale.stale, true);
 
-    const { path, change } = (await app.inject({ method: "POST", url: `/api/profiles/${profileId}/path` })).json();
+    const { path, change } = (await app.inject({ method: "POST", url: `/api/v1/profiles/${profileId}/path` })).json();
     assert.equal(path.version, 2);
     assert.ok(change.added.includes("React.js"));
     assert.ok(change.removed.includes("Express.js"));
@@ -130,12 +130,32 @@ describe("learning path API, end to end", () => {
 describe("when the LLM fails", () => {
   test("the path is still planned, with rule-based guidance and the reason", async () => {
     const app = await appWith(failingLlmCoach);
-    const profile = (await app.inject({ method: "POST", url: "/api/profiles", payload: phpDeveloper })).json();
-    const response = await app.inject({ method: "POST", url: `/api/profiles/${profile.id}/path` });
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload: phpDeveloper })).json();
+    const response = await app.inject({ method: "POST", url: `/api/v1/profiles/${profile.id}/path` });
     assert.equal(response.statusCode, 201);
     const { path } = response.json();
     assert.deepEqual(path.personalization, { source: "fallback", model: null, reason: "rate_limited" });
     assert.ok(path.steps.every((s: { guidance: { source: string } }) => s.guidance.source === "rules"));
+    await app.close();
+  });
+});
+
+describe("deleting a profile", () => {
+  test("removes it with its path and progress", async () => {
+    const app = await appWith(null);
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload: phpDeveloper })).json();
+    const base = `/api/v1/profiles/${profile.id}`;
+    const { path } = (await app.inject({ method: "POST", url: `${base}/path` })).json();
+    await app.inject({ method: "POST", url: `${base}/path/steps/${path.steps[0].id}/complete` });
+
+    const deleted = await app.inject({ method: "DELETE", url: base });
+    assert.equal(deleted.statusCode, 204);
+    assert.equal(deleted.body, "");
+
+    assert.equal((await app.inject({ method: "GET", url: base })).statusCode, 404);
+    assert.equal((await app.inject({ method: "GET", url: `${base}/path` })).statusCode, 404);
+    assert.deepEqual((await app.inject({ method: "GET", url: "/api/v1/profiles" })).json(), []);
+    assert.equal((await app.inject({ method: "DELETE", url: base })).statusCode, 404, "it is already gone");
     await app.close();
   });
 });
@@ -145,8 +165,8 @@ describe("gap edits", () => {
 
   async function withOverrides() {
     const app = await appWith(null);
-    const profile = (await app.inject({ method: "POST", url: "/api/profiles", payload: phpDeveloper })).json();
-    const base = `/api/profiles/${profile.id}`;
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload: phpDeveloper })).json();
+    const base = `/api/v1/profiles/${profile.id}`;
     await app.inject({ method: "PATCH", url: base, payload: { gapOverrides: overrides() } });
     return { app, base };
   }
@@ -177,8 +197,8 @@ describe("when the developer edits their skills after making progress", () => {
   async function withTypeScriptDone() {
     const app = await appWith(null);
     const payload = { ...phpDeveloper, goal: { kind: "stack", skillId: id("TypeScript") } };
-    const profile = (await app.inject({ method: "POST", url: "/api/profiles", payload })).json();
-    const base = `/api/profiles/${profile.id}`;
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload })).json();
+    const base = `/api/v1/profiles/${profile.id}`;
     await app.inject({ method: "POST", url: `${base}/path` });
     await app.inject({ method: "POST", url: `${base}/path/steps/${typescript()}/complete` });
     return { app, base };
@@ -226,25 +246,25 @@ describe("when the developer edits their skills after making progress", () => {
 describe("input errors", () => {
   test("rejects invalid bodies, unknown skills, unknown profiles and foreign steps", async () => {
     const app = await appWith(null);
-    const invalid = await app.inject({ method: "POST", url: "/api/profiles", payload: { name: "" } });
+    const invalid = await app.inject({ method: "POST", url: "/api/v1/profiles", payload: { name: "" } });
     assert.equal(invalid.statusCode, 400);
 
     const unknownSkill = await app.inject({
       method: "POST",
-      url: "/api/profiles",
+      url: "/api/v1/profiles",
       payload: { ...phpDeveloper, skills: [{ skillId: 999_999, level: 3 }] },
     });
     assert.equal(unknownSkill.statusCode, 422);
     assert.equal(unknownSkill.json().error, "unknown_skill");
 
-    const missing = await app.inject({ method: "GET", url: `/api/profiles/${crypto.randomUUID()}` });
+    const missing = await app.inject({ method: "GET", url: `/api/v1/profiles/${crypto.randomUUID()}` });
     assert.equal(missing.statusCode, 404);
 
-    const profile = (await app.inject({ method: "POST", url: "/api/profiles", payload: phpDeveloper })).json();
-    await app.inject({ method: "POST", url: `/api/profiles/${profile.id}/path` });
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload: phpDeveloper })).json();
+    await app.inject({ method: "POST", url: `/api/v1/profiles/${profile.id}/path` });
     const foreignStep = await app.inject({
       method: "POST",
-      url: `/api/profiles/${profile.id}/path/steps/skill-${id("Kubernetes")}/complete`,
+      url: `/api/v1/profiles/${profile.id}/path/steps/skill-${id("Kubernetes")}/complete`,
     });
     assert.equal(foreignStep.statusCode, 422);
     await app.close();
@@ -254,16 +274,16 @@ describe("input errors", () => {
     const app = await appWith(null);
     const headers = { "content-type": "application/json" };
 
-    const malformed = await app.inject({ method: "POST", url: "/api/profiles", headers, payload: "{bad json" });
+    const malformed = await app.inject({ method: "POST", url: "/api/v1/profiles", headers, payload: "{bad json" });
     assert.equal(malformed.statusCode, 400);
     assert.equal(malformed.json().error, "invalid_request");
 
-    const empty = await app.inject({ method: "POST", url: "/api/profiles", headers });
+    const empty = await app.inject({ method: "POST", url: "/api/v1/profiles", headers });
     assert.equal(empty.statusCode, 400);
 
     const oversized = await app.inject({
       method: "POST",
-      url: "/api/profiles",
+      url: "/api/v1/profiles",
       headers,
       payload: JSON.stringify({ name: "x".repeat(1_100_000) }),
     });
@@ -278,8 +298,18 @@ describe("input errors", () => {
       { skillId: id("PHP"), level: 5 },
       { skillId: id("PHP"), level: 1 },
     ];
-    const response = await app.inject({ method: "POST", url: "/api/profiles", payload: { ...phpDeveloper, skills: twice } });
+    const response = await app.inject({ method: "POST", url: "/api/v1/profiles", payload: { ...phpDeveloper, skills: twice } });
     assert.deepEqual(response.json().skills, [{ skillId: id("PHP"), level: 5 }]);
+    await app.close();
+  });
+
+  test("unknown and unversioned routes answer 404 in the API's own error shape", async () => {
+    const app = await appWith(null);
+    for (const url of ["/api/v1/nope", "/api/profiles"]) {
+      const response = await app.inject({ method: "GET", url });
+      assert.equal(response.statusCode, 404);
+      assert.equal(response.json().error, "not_found");
+    }
     await app.close();
   });
 
