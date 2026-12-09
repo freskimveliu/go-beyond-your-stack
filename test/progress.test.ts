@@ -85,6 +85,7 @@ describe("diffPaths: what happens when the path changes", () => {
     assert.ok(change.added.includes("Express.js"));
     assert.ok(change.removed.includes("Next.js"));
     assert.ok(change.keptProgress.includes("TypeScript"));
+    assert.ok(!change.removed.includes("TypeScript"), "finished work is kept, not dropped");
     assert.match(change.summary, /kept your finished work on TypeScript/);
   });
 

@@ -114,17 +114,19 @@ export function diffPaths(previous: LearningPath, next: LearningPath, completion
   const before = new Map(previous.steps.map((step) => [step.skillId, step]));
   const after = new Map(next.steps.map((step) => [step.skillId, step]));
 
+  const finished = new Set(completions.map((c) => c.skillId));
   const added = next.steps.filter((step) => !before.has(step.skillId)).map((step) => step.skill);
-  const removed = previous.steps.filter((step) => !after.has(step.skillId)).map((step) => step.skill);
+  // A finished step leaves the new path because the skill is now known: that's kept progress, not a drop.
+  const removed = previous.steps
+    .filter((step) => !after.has(step.skillId) && !finished.has(step.skillId))
+    .map((step) => step.skill);
   const retargeted = next.steps.flatMap((step) => {
     const old = before.get(step.skillId);
     return old && old.targetLevel !== step.targetLevel
       ? [{ skill: step.skill, fromLevel: old.targetLevel, toLevel: step.targetLevel }]
       : [];
   });
-  const keptProgress = previous.steps
-    .filter((step) => completions.some((c) => c.skillId === step.skillId))
-    .map((step) => step.skill);
+  const keptProgress = previous.steps.filter((step) => finished.has(step.skillId)).map((step) => step.skill);
 
   const parts: string[] = [];
   if (added.length) parts.push(`added ${added.join(", ")}`);
