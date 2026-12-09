@@ -4,7 +4,7 @@
  *
  * @import { ProfileSummary } from "../../src/http/api-types.ts"
  */
-import { byId, el, guarded } from "./dom.js";
+import { byId, closeOnBackdrop, el, guarded } from "./dom.js";
 
 const picker = byId("profile-picker", HTMLSelectElement);
 const newButton = byId("new-profile", HTMLButtonElement);
@@ -26,10 +26,7 @@ export function mountSwitcher({ onSelect, onDelete }) {
 
   deleteButton.addEventListener("click", () => dialog.showModal());
   cancelButton.addEventListener("click", () => dialog.close());
-  // The dialog element itself is only hit by a click on its backdrop: its content fills it.
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
+  closeOnBackdrop(dialog);
   confirmButton.addEventListener("click", () => {
     void guarded(async () => {
       try {

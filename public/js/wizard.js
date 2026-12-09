@@ -33,21 +33,16 @@ export function mountStepper(onSelect) {
  * Puts one step on screen and redraws the stepper.
  * @param {StepId} current
  * @param {ReadonlySet<StepId>} reachable Steps the developer can open now; the others are locked.
+ * @param {ReadonlySet<StepId>} done Steps to mark as done.
  */
-export function showStep(current, reachable) {
+export function showStep(current, reachable, done) {
   for (const section of document.querySelectorAll("[data-step]")) {
     if (section instanceof HTMLElement) section.hidden = section.dataset.step !== current;
   }
   stepper.replaceChildren(
-    ...STEPS.map((step, index) => {
-      const next = STEPS[index + 1];
-      return stepperItem(step, index, {
-        current: step.id === current,
-        enabled: reachable.has(step.id),
-        // A step is behind you once the one after it has opened.
-        done: next !== undefined && reachable.has(next.id),
-      });
-    }),
+    ...STEPS.map((step, index) =>
+      stepperItem(step, index, { current: step.id === current, enabled: reachable.has(step.id), done: done.has(step.id) }),
+    ),
   );
   if (shown === current) return;
   shown = current;

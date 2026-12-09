@@ -9,16 +9,13 @@
 
 const ICONS = {
   arrow: "M5 12h14m-6-6l6 6-6 6",
-  back: "M19 12H5m6 6l-6-6 6-6",
   bridge: "M4 17h16M6 17V9m12 8V9M4 9c3-4 13-4 16 0",
   check: "M5 13l4 4L19 7",
   chevron: "M9 5l7 7-7 7",
   clock: "M12 7v5l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z",
   lock: "M8 11V8a4 4 0 118 0v3M6 11h12v9H6z",
-  refresh: "M4 4v5h5M20 20v-5h-5M5.1 15a7.5 7.5 0 0012.6 2.6L20 15M4 9l2.3-2.6A7.5 7.5 0 0118.9 9",
   sparkle: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
   spinner: "M12 3a9 9 0 109 9",
-  trophy: "M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3",
   undo: "M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3",
   warning: "M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z",
   x: "M6 6l12 12M18 6L6 18",
@@ -77,6 +74,17 @@ export function icon(name, className = "size-4") {
   svg.setAttribute("class", `shrink-0 ${className}`);
   svg.append(path);
   return svg;
+}
+
+/**
+ * Closes a modal dialog when its backdrop is clicked. Only a click on the backdrop
+ * targets the dialog element itself, because the dialog's content fills it.
+ * @param {HTMLDialogElement} dialog
+ */
+export function closeOnBackdrop(dialog) {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
 }
 
 let toastTimer = 0;

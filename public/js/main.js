@@ -27,6 +27,8 @@ const state = {
   change: null,
   /** @type {StepId} */
   step: "profile",
+  /** True after "Pick your next goal", until the profile is saved: the gaps and path on file are the old goal's. */
+  choosingGoal: false,
 };
 
 function openProfileOrFail() {
@@ -34,17 +36,34 @@ function openProfileOrFail() {
   return state.profile;
 }
 
+/** True while step 1 holds a goal or edits that the gaps and path on file weren't made for. */
+function editingProfile() {
+  return state.step === "profile" && (state.choosingGoal || profileFormIsDirty());
+}
+
 /**
  * The gaps step opens once there is a profile. The path step opens once a path was planned
  * from the profile and gaps as they are now: after an edit it closes again until the path is
- * updated, so a plan is never shown next to a goal it wasn't made for.
+ * updated, so a plan is never shown next to a goal it wasn't made for. Pending edits in
+ * step 1 close it too, because continuing saves them first.
  */
 function reachableSteps() {
   /** @type {Set<StepId>} */
   const steps = new Set(["profile"]);
   if (state.profile) steps.add("gaps");
-  if (state.view && !state.view.stale) steps.add("path");
+  if (state.view && !state.view.stale && !editingProfile()) steps.add("path");
   return steps;
+}
+
+/** A step is done once the one after it is open, unless step 1 has edits that will change what follows. */
+function doneSteps() {
+  /** @type {Set<StepId>} */
+  const done = new Set();
+  if (editingProfile()) return done;
+  const reachable = reachableSteps();
+  if (reachable.has("gaps")) done.add("profile");
+  if (reachable.has("path")) done.add("gaps");
+  return done;
 }
 
 /**
@@ -64,7 +83,7 @@ async function show(wanted) {
   if (step === "path" && view) renderPath(view, state.change);
 
   state.step = step;
-  showStep(step, reachable);
+  showStep(step, reachableSteps(), doneSteps());
   history.replaceState(null, "", profile ? `#${profile.id}/${step}` : location.pathname);
 }
 
@@ -88,7 +107,7 @@ async function openProfile(id, step) {
     id ? api.getPath(id) : null,
     api.listProfiles(),
   ]);
-  Object.assign(state, { profile, view, change: null });
+  Object.assign(state, { profile, view, change: null, choosingGoal: false });
   fillProfileForm(profile);
   renderSwitcher(profiles, profile?.id ?? null);
   await show(step ?? "path");
@@ -99,6 +118,7 @@ async function openProfile(id, step) {
  * @param {StepId} next
  */
 async function saveProfile(input, next) {
+  state.choosingGoal = false;
   if (input) {
     const profile = state.profile ? await api.updateProfile(state.profile.id, input) : await api.createProfile(input);
     // The saved changes may have made the planned path stale.
@@ -157,7 +177,11 @@ async function start() {
 
   mountStepper((step) => void guarded(() => goTo(step)));
   mountSwitcher({ onSelect: (id) => openProfile(id), onDelete: deleteProfile });
-  mountProfileStep({ roles, onSave: saveProfile });
+  mountProfileStep({
+    roles,
+    onSave: saveProfile,
+    onDirtyChange: () => showStep(state.step, reachableSteps(), doneSteps()),
+  });
   mountGapsStep({
     onBack: () => goTo("profile"),
     onEdit: editGaps,
@@ -168,6 +192,7 @@ async function start() {
     onReplan: planPath,
     onComplete: completeStep,
     onNextGoal: async () => {
+      state.choosingGoal = true;
       await show("profile");
       focusGoal();
     },

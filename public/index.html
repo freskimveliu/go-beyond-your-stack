@@ -202,7 +202,15 @@
         </div>
 
         <div id="change-banner" class="rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900 ring-1 ring-indigo-200" hidden></div>
-        <div id="done-banner" class="overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-500 to-indigo-500 p-px shadow-lg shadow-emerald-100" hidden></div>
+        <div id="done-notice" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200" hidden>
+          <span class="flex items-center gap-2 font-medium">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4 shrink-0 text-emerald-600" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span id="done-notice-text"></span>
+          </span>
+          <button type="button" id="done-notice-next" class="btn-secondary">Pick your next goal</button>
+        </div>
 
         <div class="flex flex-col gap-4">
           <dl id="stats" class="grid grid-cols-2 gap-3 sm:grid-cols-4"></dl>
@@ -227,7 +235,33 @@
       </section>
     </main>
 
-    <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 backdrop:bg-slate-900/40">
+    <dialog id="goal-dialog" aria-labelledby="goal-dialog-title" aria-describedby="goal-dialog-text" class="m-auto w-[min(32rem,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-white p-0 shadow-2xl ring-1 ring-slate-200 backdrop:bg-slate-900/50">
+      <div class="h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-500"></div>
+      <div class="flex flex-col items-center gap-4 px-6 pt-8 pb-6 text-center">
+        <span class="grid size-14 place-items-center rounded-2xl bg-emerald-500 text-white shadow-lg shadow-emerald-200">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-7" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3" />
+          </svg>
+        </span>
+        <div>
+          <h2 id="goal-dialog-title" class="text-lg font-semibold tracking-tight text-slate-900"></h2>
+          <p id="goal-dialog-text" class="mt-1.5 text-sm text-slate-600"></p>
+        </div>
+        <ul id="goal-dialog-skills" class="flex flex-wrap justify-center gap-1.5 empty:hidden"></ul>
+        <p class="text-xs text-slate-500">Your finished work carries over to the next path.</p>
+      </div>
+      <div class="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4 sm:flex-row sm:justify-end">
+        <button type="button" id="goal-dialog-close" class="btn-secondary">Back to my path</button>
+        <button type="button" id="goal-dialog-next" class="btn-primary" autofocus>
+          Pick your next goal
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6" />
+          </svg>
+        </button>
+      </div>
+    </dialog>
+
+    <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 shadow-xl ring-1 ring-slate-200 backdrop:bg-slate-900/40">
       <div class="p-6">
         <h2 id="delete-title" class="card-title">Delete this profile?</h2>
         <p id="delete-text" class="mt-2 text-sm text-slate-600"></p>

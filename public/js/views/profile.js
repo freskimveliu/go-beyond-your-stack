@@ -48,15 +48,20 @@ let dirty = false;
 
 /** @type {(input: ProfileInput | null, next: StepId) => unknown} */
 let save = () => {};
+/** @type {() => void} */
+let changed = () => {};
 
 /**
  * @param {{
  *   roles: readonly Role[],
  *   onSave: (input: ProfileInput | null, next: StepId) => unknown,
+ *   onDirtyChange: () => void,
  * }} options `onSave` gets the form's contents, or null when nothing changed, and the step to open next.
+ *   `onDirtyChange` runs when the form gains or loses unsaved changes.
  */
-export function mountProfileStep({ roles, onSave }) {
+export function mountProfileStep({ roles, onSave, onDirtyChange }) {
   save = onSave;
+  changed = onDirtyChange;
   roleSelect.replaceChildren(...roles.map((role) => el("option", { value: role.id }, role.title)));
 
   form.addEventListener("submit", (event) => {
@@ -200,6 +205,8 @@ function renderSkills() {
 
 /** @param {boolean} value */
 function setDirty(value) {
+  const was = dirty;
   dirty = value;
   saveButton.replaceChildren(saved && dirty ? "Save and continue" : "Continue", icon("arrow"));
+  if (was !== dirty) changed();
 }

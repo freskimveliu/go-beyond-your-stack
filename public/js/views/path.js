@@ -7,7 +7,7 @@
  * } from "../../../src/http/api-types.ts"
  */
 import { levelMeter } from "../components.js";
-import { actionButton, busy, byId, el, guarded, icon } from "../dom.js";
+import { actionButton, busy, byId, closeOnBackdrop, el, guarded, icon } from "../dom.js";
 
 /** Why the rule-based coach wrote the guidance, in words. Keys are the service's fallback reasons. */
 const FALLBACK_REASONS = /** @type {Record<string, string>} */ ({
@@ -40,7 +40,12 @@ const CARD_TONES = {
 const meta = byId("path-meta", HTMLDivElement);
 const replanButton = byId("replan", HTMLButtonElement);
 const changeBanner = byId("change-banner", HTMLDivElement);
-const doneBanner = byId("done-banner", HTMLDivElement);
+const doneNotice = byId("done-notice", HTMLDivElement);
+const doneNoticeText = byId("done-notice-text", HTMLSpanElement);
+const goalDialog = byId("goal-dialog", HTMLDialogElement);
+const goalTitle = byId("goal-dialog-title", HTMLHeadingElement);
+const goalText = byId("goal-dialog-text", HTMLParagraphElement);
+const goalSkills = byId("goal-dialog-skills", HTMLUListElement);
 const stats = byId("stats", HTMLDListElement);
 const progressBar = byId("progress-bar", HTMLDivElement);
 const progressSummary = byId("progress-summary", HTMLParagraphElement);
@@ -50,8 +55,10 @@ const backButton = byId("path-back", HTMLButtonElement);
 const handlers = {
   /** @type {(stepId: string) => unknown} */
   complete: () => {},
-  nextGoal: () => {},
 };
+
+/** Paths whose "goal reached" dialog was shown, so it opens once per path and not on every redraw. */
+const celebrated = new Set();
 
 /**
  * @param {{
@@ -63,8 +70,15 @@ const handlers = {
  */
 export function mountPathStep({ onBack, onReplan, onComplete, onNextGoal }) {
   handlers.complete = onComplete;
-  handlers.nextGoal = onNextGoal;
   backButton.addEventListener("click", () => void guarded(onBack));
+  closeOnBackdrop(goalDialog);
+  byId("goal-dialog-close", HTMLButtonElement).addEventListener("click", () => goalDialog.close());
+  byId("goal-dialog-next", HTMLButtonElement).addEventListener("click", () => {
+    goalDialog.close();
+    void guarded(onNextGoal);
+  });
+  const noticeButton = byId("done-notice-next", HTMLButtonElement);
+  noticeButton.addEventListener("click", () => void guarded(onNextGoal, noticeButton));
   replanButton.addEventListener("click", () => {
     void guarded(() => busy(replanButton, "Asking the coach…", onReplan), replanButton);
   });
@@ -81,7 +95,7 @@ export function renderPath(view, change) {
   meta.replaceChildren(el("span", {}, `Version ${path.version} · ${path.goal.title}`), ...(badge ? [badge] : []));
   changeBanner.hidden = change === null;
   changeBanner.textContent = change?.summary ?? "";
-  renderDoneBanner(view);
+  renderGoalReached(view);
 
   stats.replaceChildren(
     statTile("Steps done", `${progress.doneSteps} of ${progress.totalSteps}`),
@@ -278,45 +292,30 @@ function stepFooter(step, status) {
   );
 }
 
-/** @param {PathView} view */
-function renderDoneBanner({ path, progress }) {
-  doneBanner.hidden = progress.percent !== 100;
-  if (doneBanner.hidden) return;
+/**
+ * When every step is done: a line on the path, and a dialog that opens once,
+ * the first time this path is seen finished.
+ * @param {PathView} view
+ */
+function renderGoalReached({ path, progress }) {
+  doneNotice.hidden = progress.percent !== 100;
+  if (doneNotice.hidden) return;
 
   const learned = path.steps.length > 0;
+  const title = learned ? `Goal reached: ${path.goal.title}` : `You already meet ${path.goal.title}`;
+  doneNoticeText.textContent = title;
+  if (celebrated.has(path.id)) return;
+  celebrated.add(path.id);
+
   const hours = path.steps.reduce((sum, step) => sum + step.estimatedHours, 0);
-  doneBanner.replaceChildren(
-    el(
-      "div",
-      { class: "flex flex-col gap-4 rounded-[15px] bg-white/95 p-5 sm:flex-row sm:items-start" },
-      el("span", { class: "grid size-12 shrink-0 place-items-center rounded-2xl bg-emerald-500 text-white shadow-md shadow-emerald-200" }, icon("trophy", "size-6")),
-      el(
-        "div",
-        { class: "min-w-0 flex-1" },
-        el("p", { class: "text-base font-semibold text-slate-900" }, learned ? `Goal reached: ${path.goal.title}` : `You already meet ${path.goal.title}`),
-        el(
-          "p",
-          { class: "mt-1 text-sm text-slate-600" },
-          learned
-            ? `You finished all ${path.steps.length} steps, about ${hours} h of learning. These skills are now on your profile at the target level:`
-            : "Every target for this goal is already at the level it needs, so there's nothing to learn here.",
-        ),
-        learned
-          ? el(
-              "ul",
-              { class: "mt-3 flex flex-wrap gap-1.5" },
-              path.steps.map((step) =>
-                el("li", { class: "pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" }, icon("check", "size-3.5"), `${step.skill} L${step.targetLevel}`),
-              ),
-            )
-          : null,
-        el(
-          "div",
-          { class: "mt-4 flex flex-wrap items-center gap-3" },
-          actionButton({ class: "btn-primary" }, ["Pick your next goal", icon("arrow")], () => handlers.nextGoal()),
-          el("span", { class: "text-xs text-slate-500" }, "Your finished work carries over to the next path."),
-        ),
-      ),
+  goalTitle.textContent = title;
+  goalText.textContent = learned
+    ? `You finished all ${path.steps.length} steps, about ${hours} h of learning. These skills are now on your profile at the target level:`
+    : "Every target for this goal is already at the level it needs, so there's nothing to learn here.";
+  goalSkills.replaceChildren(
+    ...path.steps.map((step) =>
+      el("li", { class: "pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" }, icon("check", "size-3.5"), `${step.skill} L${step.targetLevel}`),
     ),
   );
+  if (!goalDialog.open) goalDialog.showModal();
 }
