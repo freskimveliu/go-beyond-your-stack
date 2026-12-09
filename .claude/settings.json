@@ -5,8 +5,10 @@
       "Bash(npm run typecheck)",
       "Bash(npm run check)",
       "Bash(git status)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)"
+      "Bash(git diff)",
+      "Bash(git diff --staged)",
+      "Bash(git diff --stat)",
+      "Bash(git log --oneline)"
     ],
     "deny": [
       "Bash(git push --force:*)",
@@ -14,6 +16,7 @@
       "Bash(git rebase:*)",
       "Bash(git commit --amend:*)",
       "Bash(git reset --hard:*)",
+      "Bash(git diff --no-index:*)",
       "Read(./.env)",
       "Read(./.env.*)"
     ]
