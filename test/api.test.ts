@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import type { FastifyInstance } from "fastify";
+import type { Coach } from "../src/agent/coach.ts";
+import { LlmFailure } from "../src/agent/failure.ts";
+import { buildApp } from "../src/http/app.ts";
+import { Store } from "../src/storage/store.ts";
+import { graph, id, skills } from "./helpers.ts";
+
+/** Stands in for Claude: writes recognizable guidance, so tests can tell it from the rule-based coach. */
+const fakeLlmCoach: Coach = {
+  async personalize(steps) {
+    return {
+      guidance: Object.fromEntries(
+        steps.map((step) => [
+          step.id,
+          { summary: `LLM advice for ${step.skill}`, bridge: null, exercises: ["build it"], skip: [], source: "llm" as const },
+        ]),
+      ),
+      personalization: { source: "llm", model: "fake-model", reason: null },
+    };
+  },
+};
+
+const failingLlmCoach: Coach = {
+  async personalize() {
+    throw new LlmFailure("rate_limited", "simulated");
+  },
+};
+
+async function appWith(llmCoach: Coach | null): Promise<FastifyInstance> {
+  return buildApp({ store: new Store(":memory:"), graph, llmCoach });
+}
+
+const phpDeveloper = {
+  name: "Sample Developer",
+  yearsExperience: 8,
+  hoursPerWeek: 6,
+  skills: skills({ PHP: 5, Laravel: 4, MySQL: 4, JavaScript: 3 }),
+  goal: { kind: "role", roleId: "node-backend" },
+};
+
+describe("learning path API, end to end", () => {
+  let app: FastifyInstance;
+  let profileId: string;
+
+  before(async () => {
+    app = await appWith(fakeLlmCoach);
+  });
+  after(async () => {
+    await app.close();
+  });
+
+  test("creates a skill profile", async () => {
+    const response = await app.inject({ method: "POST", url: "/api/profiles", payload: phpDeveloper });
+    assert.equal(response.statusCode, 201);
+    const profile = response.json();
+    assert.equal(profile.goal.title, "Backend developer (Node.js)");
+    assert.equal(profile.skills.length, 4);
+    profileId = profile.id;
+  });
+
+  test("lists the gaps for the goal", async () => {
+    const gaps = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}/gaps` })).json();
+    assert.ok(gaps.gaps.some((g: { skill: string }) => g.skill === "Express.js"));
+    assert.ok(gaps.met.some((m: { skill: string }) => m.skill === "JavaScript"));
+  });
+
+  test("removing and adding a gap skill changes the analysis", async () => {
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/api/profiles/${profileId}`,
+      payload: { gapOverrides: { added: [{ skillId: id("Redis"), level: 2 }], removed: [id("Nest.js")] } },
+    });
+    assert.equal(patch.statusCode, 200);
+    const gaps = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}/gaps` })).json();
+    const names = gaps.gaps.map((g: { skill: string }) => g.skill);
+    assert.ok(names.includes("Redis"));
+    assert.ok(!names.includes("Nest.js"));
+  });
+
+  test("plans a personalized learning path", async () => {
+    const response = await app.inject({ method: "POST", url: `/api/profiles/${profileId}/path` });
+    assert.equal(response.statusCode, 201);
+    const { path, progress, change } = response.json();
+    assert.equal(path.version, 1);
+    assert.equal(change, null);
+    assert.equal(path.personalization.source, "llm");
+    assert.match(path.steps[0].guidance.summary, /^LLM advice/);
+    assert.equal(progress.doneSteps, 0);
+    assert.ok(progress.next);
+  });
+
+  test("completing the next step moves progress forward and raises the skill", async () => {
+    const before = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}/progress` })).json();
+    const nextStep = before.next;
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/profiles/${profileId}/path/steps/${nextStep.id}/complete`,
+    });
+    assert.equal(response.statusCode, 200);
+    const result = response.json();
+    assert.equal(result.completed.id, nextStep.id);
+    assert.equal(result.progress.doneSteps, 1);
+    assert.notEqual(result.progress.next?.id, nextStep.id);
+    assert.equal(result.stale, false, "finishing a step doesn't make the path stale");
+
+    const profile = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}` })).json();
+    const skill = profile.skills.find((s: { skillId: number }) => s.skillId === nextStep.skillId);
+    assert.equal(skill.level, nextStep.targetLevel);
+  });
+
+  test("changing the goal marks the path stale; re-planning explains the change and keeps progress", async () => {
+    await app.inject({
+      method: "PATCH",
+      url: `/api/profiles/${profileId}`,
+      payload: { goal: { kind: "role", roleId: "fullstack-typescript" } },
+    });
+    const stale = (await app.inject({ method: "GET", url: `/api/profiles/${profileId}/progress` })).json();
+    assert.equal(stale.stale, true);
+
+    const { path, change } = (await app.inject({ method: "POST", url: `/api/profiles/${profileId}/path` })).json();
+    assert.equal(path.version, 2);
+    assert.ok(change.added.includes("React.js"));
+    assert.ok(change.removed.includes("Express.js"));
+    assert.equal(change.keptProgress.length, 1);
+  });
+});
+
+describe("when the LLM fails", () => {
+  test("the path is still planned, with rule-based guidance and the reason", async () => {
+    const app = await appWith(failingLlmCoach);
+    const profile = (await app.inject({ method: "POST", url: "/api/profiles", payload: phpDeveloper })).json();
+    const response = await app.inject({ method: "POST", url: `/api/profiles/${profile.id}/path` });
+    assert.equal(response.statusCode, 201);
+    const { path } = response.json();
+    assert.deepEqual(path.personalization, { source: "fallback", model: null, reason: "rate_limited" });
+    assert.ok(path.steps.every((s: { guidance: { source: string } }) => s.guidance.source === "rules"));
+    await app.close();
+  });
+});
+
+describe("input errors", () => {
+  test("rejects invalid bodies, unknown skills, unknown profiles and foreign steps", async () => {
+    const app = await appWith(null);
+    const invalid = await app.inject({ method: "POST", url: "/api/profiles", payload: { name: "" } });
+    assert.equal(invalid.statusCode, 400);
+
+    const unknownSkill = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      payload: { ...phpDeveloper, skills: [{ skillId: 999_999, level: 3 }] },
+    });
+    assert.equal(unknownSkill.statusCode, 422);
+    assert.equal(unknownSkill.json().error, "unknown_skill");
+
+    const missing = await app.inject({ method: "GET", url: `/api/profiles/${crypto.randomUUID()}` });
+    assert.equal(missing.statusCode, 404);
+
+    const profile = (await app.inject({ method: "POST", url: "/api/profiles", payload: phpDeveloper })).json();
+    await app.inject({ method: "POST", url: `/api/profiles/${profile.id}/path` });
+    const foreignStep = await app.inject({
+      method: "POST",
+      url: `/api/profiles/${profile.id}/path/steps/skill-${id("Kubernetes")}/complete`,
+    });
+    assert.equal(foreignStep.statusCode, 422);
+    await app.close();
+  });
+
+  test("health check", async () => {
+    const app = await appWith(null);
+    assert.deepEqual((await app.inject({ method: "GET", url: "/health" })).json(), { status: "ok" });
+    await app.close();
+  });
+});

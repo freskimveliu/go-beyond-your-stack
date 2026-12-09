@@ -88,4 +88,16 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Commits:** see `git log --grep="Decision: D6"`
 - **Looking back:**
 
+### D7. Thin Fastify routes over a service layer; SQLite holds documents plus completion rows
+
+- **When:** 2026-12-09
+- **Area:** architecture, data, interface
+- **Context:** the domain (D3–D5) and coach (D6) are pure and tested. They need persistence and an HTTP interface the UI and judges can use, without turning the domain into framework code.
+- **Options considered:** for storage, an ORM with migrations (Prisma or Drizzle), raw SQL tables for every entity, or `node:sqlite` with profiles and paths stored as JSON documents and completions as rows. For HTTP, logic inside route handlers, or a `LearningService` with one method per use case and routes that only validate and delegate.
+- **Choice:** `node:sqlite` with three tables. Profiles and path versions are JSON documents, because they're always read and written whole. Completions are rows keyed by profile and skill, keeping the highest level. A `LearningService` holds the use cases. Completing a step writes the completion and raises the profile's skill in one transaction. Routes validate params and bodies with Zod and map domain errors to status codes: 400 for invalid input, 404 for missing records, 422 for an unknown skill or a step outside the path. `GET /progress` also says whether the path is stale, meaning the profile changed since it was planned.
+- **Why:** no ORM and no migration tool for three tables. The documents match how the data is used. Staleness compares only the steps still to do with a fresh plan, so finishing a step doesn't flag the path as stale. Trade-off: no response schemas yet, so responses aren't filtered by Zod. Tests run the whole flow through `app.inject()` with an in-memory database.
+- **Agent's role:** Claude Code wrote the store, service and routes and an end-to-end test: create profile → edit gaps → plan → complete a step → change goal → re-plan. It then smoke-tested the real server with the LLM off.
+- **Commits:** see `git log --grep="Decision: D7"`
+- **Looking back:**
+
 ## Anything else
