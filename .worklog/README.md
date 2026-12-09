@@ -1,8 +1,6 @@
 # Work log
 
-Decisions that shaped this solution, and why. Each decision has an ID, and every commit that carries it out ends with a `Decision: Dn` trailer. Check with `git log --grep="Decision: D3" --oneline`.
-
-This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "When" gives the real date instead of a hackathon day.
+Decisions that shaped this solution, and why. Each decision has an ID, and every commit that carries it out ends with a `Decision: Dn` trailer. Check with `git log --grep="Decision: D3$" --oneline`. This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "When" gives the real date instead of a hackathon day.
 
 ## About your build
 
@@ -85,9 +83,8 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Choice:** `ClaudeCoach` sends the planned steps and the developer's skills (no name) to Claude Opus 5.5 with a Zod structured-output schema. Each step comes back with a summary, a "bridge" from known skills (Laravel middleware → Express middleware), exercises and topics to skip. `FallbackCoach` wraps it, and any failure becomes rule-based guidance plus a reason: `no_credentials`, `rate_limited`, `overloaded`, `timeout`, `network`, `refusal`, `truncated`, `invalid_output`, `bad_request` or `llm_disabled`. The path records `source: llm | fallback` and each step's guidance records `llm | rules`. Output is trimmed to limits, and steps Claude skipped are filled by rules. Server-side `fallbacks: "default"` lets the API retry a refusal on another model. The timeout is 45 s with 1 SDK retry, and effort is `low` to keep the wait reasonable in a UI.
 - **Why:** a failed LLM call costs some personalization, never the path itself, and the user can see which happened. Trade-offs: a request waits for Claude, up to the timeout, before falling back. Fallback guidance is generic.
 - **Agent's role:** Claude Code first used `messages.parse`. The failure tests it wrote showed refusals, truncation and bad JSON all coming back as `unexpected`, because `parse` throws one generic error before `stop_reason` can be checked. It switched to `create` plus the same Zod format's `parse`, and all 12 failure cases now report the right reason. The tests run a real SDK client against a fake `fetch`, so the SDK's own error classes are covered and no test calls the API.
-- **Follow-up:** the review (D11) measured the fallback. With one SDK retry it arrived after twice the timeout, or after a 429's `retry-after` wait: about 90 s in the worst case, not 45. The coach now makes one attempt and owns its timeout and retry settings, so the tests cover them. An answer that matched the schema with empty summaries used to count as success. An entry with no summary or no exercises is now filled by rules, and an answer with nothing usable falls back as `invalid_output`. Missing credentials are recognized by the SDK's `CredentialsError` class instead of the error text.
 - **Commits:** see `git log --grep="Decision: D6"`
-- **Looking back:**
+- **Looking back:** the review (D11) measured the fallback. With one SDK retry it arrived after twice the timeout, or after a 429's `retry-after` wait: about 90 s in the worst case, not 45. The coach now makes one attempt and owns its timeout and retry settings, so the tests cover them. An answer that matched the schema with empty summaries used to count as success. An entry with no summary or no exercises is now filled by rules, and an answer with nothing usable falls back as `invalid_output`. Missing credentials are recognized by the SDK's `CredentialsError` class instead of the error text.
 
 ### D7. Thin Fastify routes over a service layer; SQLite holds documents plus completion rows
 
@@ -133,10 +130,9 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Options considered:** export by hand and edit in a text editor; share the raw file; write a small export script with tests.
 - **Choice:** `scripts/export-session-log.ts`. It keeps only user and assistant messages (text, tool calls, tool results), drops thinking and images, and scrubs every string before serializing it: home and temp paths, emails, `sk-ant-` keys, GitHub tokens, the git user's name, `--redact` terms (case-insensitive), and UUIDs mapped to stable placeholders. `--drop` replaces whole tool outputs that match a pattern. It writes a `.jsonl` and a readable `.md` into `agent-logs/`.
 - **Why:** the session keeps going after the first export, so I'll export it again before submitting. A script makes that repeatable, and its tests pin down the scrubbing rules. The first version scrubbed the serialized JSON, and a name right after a `\n` escape slipped through the word-boundary match. Scrubbing the values before `JSON.stringify` fixed that, and there's a test for it.
-- **Follow-up:** an automated security review of the commit flagged that only two token shapes were covered and the local username wasn't redacted by itself. I added the common token shapes, `*_KEY=`-style assignments, URL credentials and the username, and the script now prints what it replaced. My own scan commands then leaked two things: my name inside a `\\bName\\b` grep pattern (word boundaries don't match after the `b`), and other project names I'd typed into a check. Redact terms of 5+ characters now match anywhere. The first export, already pushed, has my name once in that grep line. It's the same name as my GitHub handle, so I left history as it is rather than force-push.
 - **Agent's role:** Claude Code wrote the script, ran it, grep-scanned the output for my name, email, paths, tokens, the organizer's name, my local project names and profile data, fixed the leaks it found, and listed what was left (tool paths under `~`, my public GitHub handle).
 - **Commits:** see `git log --grep="Decision: D10"`
-- **Looking back:**
+- **Looking back:** an automated security review of the commit flagged that only two token shapes were covered and the local username wasn't redacted by itself. I added the common token shapes, `*_KEY=`-style assignments, URL credentials and the username, and the script now prints what it replaced. My own scan commands then leaked two things: my name inside a `\\bName\\b` grep pattern (word boundaries don't match after the `b`), and other project names I'd typed into a check. Redact terms of 5+ characters now match anywhere. The first export, already pushed, has my name once in that grep line. It's the same name as my GitHub handle, so I left history as it is rather than force-push.
 
 ### D11. Have a second agent session judge the entry before submitting, then fix what it finds
 
@@ -184,6 +180,18 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Why:** the compiler now catches a response that drifts from its domain type, and Zod strips anything undeclared before it leaves. A breaking change can ship as `/api/v2` beside `/api/v1`. Trade-off: response shapes are written twice, as domain interfaces and as schemas, with the compiler keeping them in step.
 - **Agent's role:** Claude Code proposed the split and wrote it, with the existing tests as the safety net: they pass unchanged apart from the URL prefix. I asked for the restructure, for versioned endpoints and for a way to delete profiles.
 - **Commits:** see `git log --grep="Decision: D14$"`
+- **Looking back:**
+
+### D15. The UI is a flow of three steps, and `tsc` checks it against the API's schemas
+
+- **When:** 2026-12-09
+- **Area:** interface
+- **Context:** the first UI (D8, D9) showed profile, gaps and path on one page. Using it, I changed the role while the plan made for the old role was still on screen below it, which made no sense. The Save button touched the field above it, the skill fields were the browser's plain datalist, and a profile couldn't be deleted. The review (D11) had also noted that nothing checked the UI's 674 lines of JavaScript.
+- **Options considered:** patch the one-page layout; move to a frontend framework; keep the no-build page and turn it into three steps with one on screen.
+- **Choice:** three steps: Profile, Gaps, Path. One is on screen, and the goal can only be edited in step 1. After any edit to the profile or the gaps, step 3 is locked until the path is updated from step 2. Skill fields are a small combobox written for this page: type to filter, arrow keys, the ARIA combobox pattern. The header deletes the open profile after a confirmation dialog. The code is ES modules in `public/js`, each with `// @ts-check` and JSDoc types imported from the server's response schemas, and `npm run typecheck` runs `tsc` over them.
+- **Why:** the flow follows how the data depends on each other: gaps come from the profile, the path from the gaps, so a plan is never shown beside a goal it wasn't made for. A framework would add a build step for three screens. With the UI typed against `src/http/api-types.ts`, a renamed response field fails the check instead of showing `undefined`. Trade-offs: the UI never shows a stale path, so the API's `stale` flag now only locks the step and relabels a button. The combobox is about 160 lines I own instead of a library.
+- **Agent's role:** I described what was wrong from using the page and asked for steps, a searchable skill picker and delete. Claude Code traced the touching button to a negative margin that cancelled the form's spacing, designed the flow and the module split, wrote it, and walked through it in Chrome at desktop and phone width.
+- **Commits:** see `git log --grep="Decision: D15$"`
 - **Looking back:**
 
 ## Anything else

@@ -15,7 +15,7 @@
     "predev": "npm run build:css",
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.ui.json",
     "check": "npm run typecheck && npm test"
   },
   "dependencies": {

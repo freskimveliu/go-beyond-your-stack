@@ -19,6 +19,16 @@ npm run dev          # builds the CSS, then serves http://127.0.0.1:3000
 
 Open <http://127.0.0.1:3000> for the web UI. Data goes to `./learning-paths.db` (SQLite, git-ignored).
 
+### The web UI
+
+The UI is a flow of three steps, with one on screen at a time:
+
+1. **Profile**: name, experience, weekly hours, the skills you have and your goal. Skill fields search the graph as you type.
+2. **Gaps**: what the goal needs that you don't have yet, with hours and what transfers from your skills. Add a skill or remove one.
+3. **Path**: the steps in order, the coach's advice for each, and your progress. Only the step to do next is open.
+
+The goal can only be changed in step 1. After any change to the profile or the gaps, step 3 stays locked until you update the path from step 2, so a plan is never shown next to a goal it wasn't made for. The header switches between saved profiles and deletes the open one.
+
 ### The LLM feature
 
 Claude personalizes each step. The SDK finds credentials on its own:
@@ -58,7 +68,7 @@ The same reason is in the API response at `path.personalization.reason`. The oth
 
 ```bash
 npm test             # node:test, all offline: the LLM is faked at the HTTP layer
-npm run typecheck    # tsc --noEmit
+npm run typecheck    # tsc --noEmit, for the service and for the UI's JavaScript (JSDoc types)
 npm run check        # both
 ```
 
@@ -128,9 +138,10 @@ Only the LLM call does. It sends the developer's skill names and levels, years o
 src/domain/    pure logic: skill graph, catalog, goals, gaps, path, progress
 src/agent/     Claude coach, rule-based coach, fallback wrapper, error mapping
 src/storage/   node:sqlite store
-src/http/      Fastify app, route plugins (routes/), response schemas, error mapping
+src/http/      Fastify app, route plugins (routes/), response schemas and their types, error mapping
 src/service.ts use cases: load, run domain logic, save
-public/        web UI (plain ES modules; styles.css is built by Tailwind)
+public/        web UI: index.html, and ES modules in js/ (one per step in js/views/);
+               tsc checks them against the API's response types; styles.css is built by Tailwind
 src/ui/        Tailwind entry stylesheet
 data/          skills.json from the starter kit
 test/          node:test suites

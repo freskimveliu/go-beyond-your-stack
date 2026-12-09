@@ -13,8 +13,18 @@
 @utility card-title {
   @apply text-base font-semibold tracking-tight text-slate-900;
 }
-@utility eyebrow {
-  @apply text-xs font-semibold tracking-wider text-indigo-600 uppercase;
+/* The heading of the step on screen. It takes focus when the step opens, without a visible ring. */
+@utility step-title {
+  @apply text-xl font-semibold tracking-tight text-slate-900 focus:outline-none;
+}
+@utility step-lead {
+  @apply mt-1.5 text-sm text-slate-600;
+}
+@utility section-label {
+  @apply text-sm font-semibold text-slate-900;
+}
+@utility hint {
+  @apply mt-0.5 text-xs text-slate-500;
 }
 @utility field-label {
   @apply mb-1.5 block text-xs font-medium text-slate-600;
@@ -23,13 +33,19 @@
   @apply block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs ring-1 ring-slate-300 ring-inset placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-wait disabled:opacity-60;
+  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-wait disabled:opacity-60;
 }
 @utility btn-primary {
   @apply btn bg-indigo-600 text-white shadow-sm hover:bg-indigo-500;
 }
 @utility btn-secondary {
   @apply btn bg-white text-slate-700 shadow-xs ring-1 ring-slate-300 ring-inset hover:bg-slate-50;
+}
+@utility btn-danger {
+  @apply btn bg-rose-600 text-white shadow-sm hover:bg-rose-500;
+}
+@utility btn-icon {
+  @apply btn px-2.5 text-slate-500 shadow-xs ring-1 ring-slate-300 ring-inset hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200;
 }
 @utility btn-ghost {
   @apply btn px-2 py-1 font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900;

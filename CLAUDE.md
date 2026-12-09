@@ -14,7 +14,7 @@ A service that takes a developer's skills and a goal (role, project or stack) an
 
 - `npm run dev`: start with watch mode (port 3000).
 - `npm test`: run all tests.
-- `npm run typecheck`: run `tsc --noEmit`.
+- `npm run typecheck`: run `tsc --noEmit` for the service (`tsconfig.json`) and for the UI's JavaScript (`tsconfig.ui.json`).
 - `npm run check`: typecheck and tests. Run this before every commit.
 
 If `node --version` is below 24, use the version in `.nvmrc` (`nvm use`).
@@ -31,8 +31,8 @@ If `node --version` is below 24, use the version in `.nvmrc` (`nvm use`).
 - `src/agent/`: the LLM feature. Every LLM call has a deterministic fallback, and the result records which one produced it (`source: "llm" | "fallback"`) and why.
 - `src/storage/`: SQLite repositories.
 - `src/service.ts`: the use cases. Each method loads what it needs, runs domain logic and saves. It takes input the HTTP layer has already validated.
-- `src/http/`: `app.ts` builds the Fastify app; `routes/` holds one plugin per resource, registered under `/api/v1`; `schemas.ts` holds the response schemas, each checked against its domain type with `satisfies`; `errors.ts` is the only place that picks a status code. Routes stay thin and call the service.
-- `public/`: static single-page UI in plain JS, styled with Tailwind utility classes. `public/styles.css` is generated from `src/ui/styles.css` (`npm run build:css`) and git-ignored. Write class names as complete string literals so Tailwind can find them.
+- `src/http/`: `app.ts` builds the Fastify app; `routes/` holds one plugin per resource, registered under `/api/v1`; `schemas.ts` holds the response schemas, each checked against its domain type with `satisfies`, and `api-types.ts` exports their inferred types for the UI; `errors.ts` is the only place that picks a status code. Routes stay thin and call the service.
+- `public/`: the web UI, with no framework and no build step for the JavaScript. `index.html` holds the markup of the three steps. `js/main.js` owns the state and decides which step is on screen; `js/views/` draws one step each and reports what the developer did through callbacks; `js/api.js` is the only module that calls the API. Every module starts with `// @ts-check` and takes its types from `src/http/api-types.ts` through JSDoc `@import`, so `npm run typecheck` covers it. Text from the API goes into the DOM as text nodes through `el()`, never as HTML. Styling is Tailwind utility classes: `public/styles.css` is generated from `src/ui/styles.css` (`npm run build:css`) and git-ignored. Write class names as complete string literals so Tailwind can find them.
 - `data/skills.json`: the skill graph from the starter kit. Don't edit it.
 
 ## Working rules
