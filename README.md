@@ -6,6 +6,8 @@ Built for Proxify's **"Go beyond your stack"** challenge. The brief is in [`docs
 
 **Stack: TypeScript on Node.js 24**, with Fastify 5, Zod 4, the built-in `node:sqlite` and `node:test`, and `@anthropic-ai/sdk`. The web UI is plain ES modules styled with Tailwind CSS 4. My home stack is PHP and Laravel.
 
+**Demo video:** [`docs/demo/learning-paths-demo.mp4`](docs/demo/learning-paths-demo.mp4) (2 min 14 s, screen recording of the web UI). It shows the five capabilities with a real Claude call, then the same path when the LLM call times out. The two waits for Claude play 12× faster, with a real-time clock on screen.
+
 ## Run it locally
 
 Requirements: Node.js 24 or later (`nvm use` reads `.nvmrc`) and npm.
