@@ -12,6 +12,7 @@ import * as api from "./api.js";
 import { setSkills } from "./catalog.js";
 import { guarded, notify } from "./dom.js";
 import { mountSwitcher, renderSwitcher } from "./profile-switcher.js";
+import { enhanceSelect } from "./select.js";
 import { mountGapsStep, renderGaps } from "./views/gaps.js";
 import { mountPathStep, renderPath } from "./views/path.js";
 import { fillProfileForm, focusGoal, mountProfileStep, profileFormIsDirty, saveProfileThen } from "./views/profile.js";
@@ -172,6 +173,7 @@ function fromLocation() {
 }
 
 async function start() {
+  for (const select of document.querySelectorAll("select")) enhanceSelect(select);
   const [skills, roles] = await Promise.all([api.listSkills(), api.listRoles()]);
   setSkills(skills);
 

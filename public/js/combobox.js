@@ -11,9 +11,9 @@ import { el } from "./dom.js";
 
 /** @typedef {{ label: string, note?: string | null }} Suggestion */
 
-const LIST_CLASS =
+export const LIST_CLASS =
   "absolute top-full left-0 z-10 mt-1 max-h-64 w-full min-w-56 overflow-y-auto rounded-xl bg-white p-1 text-sm shadow-lg ring-1 ring-slate-200";
-const OPTION_CLASS =
+export const OPTION_CLASS =
   "flex cursor-pointer items-baseline justify-between gap-3 rounded-lg px-3 py-2 text-slate-700 aria-selected:bg-indigo-50 aria-selected:text-indigo-950";
 
 let lists = 0;
