@@ -1,4 +1,5 @@
 import { StepBlockedError, UnknownStepError } from "./errors.ts";
+import type { GapAnalysis } from "./gap-analysis.ts";
 import { weeksFor, type LearningPath, type PathStep } from "./learning-path.ts";
 import type { Level } from "./levels.ts";
 
@@ -106,6 +107,25 @@ export function completeStep(
   const status = progressReport(path, completions).steps.find((candidate) => candidate.stepId === stepId);
   if (status?.status === "blocked") throw new StepBlockedError(step.skill, status.waitingFor);
   return { step, completion: { skillId: step.skillId, level: step.targetLevel, completedAt: now.toISOString() } };
+}
+
+/**
+ * The finished steps of the previous version that the goal still needs. A re-plan keeps
+ * them, marked done, so finishing work never sends progress back to 0%. A step stays while
+ * the goal targets its skill and a completion reaches the level the goal asks for now.
+ */
+export function finishedStepsToKeep(
+  previous: LearningPath | undefined,
+  analysis: GapAnalysis,
+  completions: readonly Completion[],
+): PathStep[] {
+  if (!previous) return [];
+  const targets = new Map(analysis.met.map((target) => [target.skillId, target.targetLevel]));
+  return previous.steps.filter((step) => {
+    const target = targets.get(step.skillId);
+    const completion = completionFor(step, completions);
+    return target !== undefined && completion !== undefined && completion.level >= target;
+  });
 }
 
 export interface PathChange {

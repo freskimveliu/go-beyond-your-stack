@@ -4,7 +4,7 @@ import type { Coach, CoachContext } from "./agent/coach.ts";
 import { NotFoundError } from "./domain/errors.ts";
 import { analyzeGaps, type GapAnalysis } from "./domain/gap-analysis.ts";
 import { dedupeTargets, resolveGoal } from "./domain/goals.ts";
-import { NOT_PERSONALIZED, planPath, type LearningPath, type PathStep } from "./domain/learning-path.ts";
+import { NOT_PERSONALIZED, planPath, weeksFor, type LearningPath, type PathStep } from "./domain/learning-path.ts";
 import {
   raiseSkill,
   skillLevels,
@@ -17,6 +17,7 @@ import {
 import {
   completeStep,
   diffPaths,
+  finishedStepsToKeep,
   progressReport,
   type PathChange,
   type ProgressReport,
@@ -119,8 +120,9 @@ export class LearningService {
   /** Plans a new path version, asks the coach to personalize it, and explains what changed. */
   async planPath(profileId: string): Promise<PathView & { change: PathChange | null }> {
     const profile = this.getProfile(profileId);
-    const planned = planPath(analyzeGaps(profile, this.#graph), this.#graph, profile.hoursPerWeek);
-    // A developer who already meets the goal gets an empty path, and no coach is asked about it.
+    const analysis = analyzeGaps(profile, this.#graph);
+    const planned = planPath(analysis, this.#graph, profile.hoursPerWeek);
+    // When nothing is left to learn, no coach is asked.
     const { guidance, personalization } =
       planned.steps.length > 0
         ? await this.#coach.personalize(planned.steps, this.#coachContext(profile))
@@ -128,20 +130,27 @@ export class LearningService {
 
     // Read after the coach answers: another plan may have been saved while it was thinking.
     const previous = this.#store.latestPath(profileId);
+    const completions = this.#store.completions(profileId);
+    // Finished steps come first, with the advice they had: they are behind the developer.
+    const steps = [
+      ...finishedStepsToKeep(previous, analysis, completions),
+      ...planned.steps.map((step) => ({ ...step, guidance: guidance[step.id] ?? null })),
+    ];
+    const totalHours = steps.reduce((sum, step) => sum + step.estimatedHours, 0);
     const path: LearningPath = {
       id: randomUUID(),
       profileId,
       version: (previous?.version ?? 0) + 1,
       goal: { kind: profile.goal.kind, title: profile.goal.title },
       hoursPerWeek: profile.hoursPerWeek,
-      ...planned,
-      steps: planned.steps.map((step) => ({ ...step, guidance: guidance[step.id] ?? null })),
+      totalHours,
+      estimatedWeeks: weeksFor(totalHours, profile.hoursPerWeek),
+      steps,
       personalization,
       createdAt: this.#clock.now().toISOString(),
     };
     this.#store.savePath(path);
 
-    const completions = this.#store.completions(profileId);
     return {
       path,
       progress: progressReport(path, completions),

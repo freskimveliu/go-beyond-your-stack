@@ -72,7 +72,7 @@ Decisions that shaped this solution, and why. Each decision has an ID, and every
 - **Why:** progress survives any re-plan with no migration code, and the developer is told what changed in plain words. The percentage is weighted by hours, not step count, so finishing a 2 h step doesn't look like a 40 h one. Trade-off: completion is self-reported. There's no quiz to prove it.
 - **Agent's role:** Claude Code proposed keying progress by skill after the step ids from D4 made it possible, and wrote the goal-switch test that checks finished TypeScript work survives a move from full-stack to backend.
 - **Commits:** `31b76b9`, `c359d0a`, `7f510a5`, and any later ones: `git log --grep="Decision: D5$"`
-- **Looking back:** The completion and the profile could disagree: lowering a skill left its step done and the path stale for good (D13). The API also completed a step whose prerequisite wasn't done, which only the UI had prevented, until the review.
+- **Looking back:** The completion and the profile could disagree: lowering a skill left its step done and the path stale for good (D13). The API also completed a step whose prerequisite wasn't done, which only the UI had prevented. And a re-plan dropped finished steps, so even "Ask the coach again" sent progress back to 0%; they now stay in the new version as done.
 
 ### D6. Agent feature: Claude tailors each step, and a rule-based coach covers every failure
 

@@ -140,6 +140,45 @@ describe("when the LLM fails", () => {
   });
 });
 
+describe("re-planning after finishing steps", () => {
+  test("keeps the finished steps as done, so progress doesn't restart at 0%", async () => {
+    const app = await appWith(null);
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload: phpDeveloper })).json();
+    const base = `/api/v1/profiles/${profile.id}`;
+    const v1 = (await app.inject({ method: "POST", url: `${base}/path` })).json();
+    const first = v1.progress.next;
+    const done = (await app.inject({ method: "POST", url: `${base}/path/steps/${first.id}/complete` })).json();
+
+    const v2 = (await app.inject({ method: "POST", url: `${base}/path` })).json();
+    assert.equal(v2.path.version, 2);
+    assert.equal(v2.path.steps[0].id, first.id, "the finished step comes first");
+    assert.equal(v2.progress.doneSteps, 1);
+    assert.equal(v2.progress.percent, done.progress.percent);
+    assert.equal(v2.path.totalHours, v1.path.totalHours);
+    assert.deepEqual(v2.change.added, []);
+    assert.deepEqual(v2.change.keptProgress, [first.skill]);
+    assert.equal(v2.stale, false);
+    await app.close();
+  });
+
+  test("drops a finished step the new goal doesn't need", async () => {
+    const app = await appWith(null);
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload: phpDeveloper })).json();
+    const base = `/api/v1/profiles/${profile.id}`;
+    const v1 = (await app.inject({ method: "POST", url: `${base}/path` })).json();
+    const express = v1.path.steps.find((step: { skill: string }) => step.skill === "Express.js");
+    const unlocked = v1.progress.steps.filter((s: { status: string }) => s.status !== "blocked").map((s: { stepId: string }) => s.stepId);
+    for (const stepId of unlocked) await app.inject({ method: "POST", url: `${base}/path/steps/${stepId}/complete` });
+    await app.inject({ method: "POST", url: `${base}/path/steps/${express.id}/complete` });
+
+    await app.inject({ method: "PATCH", url: base, payload: { goal: { kind: "role", roleId: "frontend-react" } } });
+    const v2 = (await app.inject({ method: "POST", url: `${base}/path` })).json();
+    assert.ok(!v2.path.steps.some((step: { skill: string }) => step.skill === "Express.js"));
+    assert.ok(v2.change.keptProgress.includes("Express.js"), "the work still counts on the profile");
+    await app.close();
+  });
+});
+
 describe("completing steps", () => {
   test("a step that waits for a prerequisite is refused, and nothing is recorded", async () => {
     const app = await appWith(null);

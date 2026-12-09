@@ -57,7 +57,7 @@ const handlers = {
   complete: () => {},
 };
 
-/** Paths whose "goal reached" dialog was shown, so it opens once per path and not on every redraw. */
+/** Goals whose "goal reached" dialog was shown, so it opens once and not again on a redraw or re-plan. */
 const celebrated = new Set();
 
 /**
@@ -304,8 +304,9 @@ function renderGoalReached({ path, progress }) {
   const learned = path.steps.length > 0;
   const title = learned ? `Goal reached: ${path.goal.title}` : `You already meet ${path.goal.title}`;
   doneNoticeText.textContent = title;
-  if (celebrated.has(path.id)) return;
-  celebrated.add(path.id);
+  const goal = `${path.profileId}:${path.goal.kind}:${path.goal.title}`;
+  if (celebrated.has(goal)) return;
+  celebrated.add(goal);
 
   const hours = path.steps.reduce((sum, step) => sum + step.estimatedHours, 0);
   goalTitle.textContent = title;

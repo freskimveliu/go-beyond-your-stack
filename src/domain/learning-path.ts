@@ -40,7 +40,7 @@ export interface Personalization {
   reason: string | null;
 }
 
-/** For a path with nothing to learn: there was nothing to tailor, so no coach was asked. */
+/** For a path with nothing left to learn: there was nothing to tailor, so no coach was asked. */
 export const NOT_PERSONALIZED: Personalization = { source: "none", model: null, reason: null };
 
 export interface LearningPath {
