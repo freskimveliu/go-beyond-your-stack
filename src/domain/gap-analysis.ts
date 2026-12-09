@@ -49,7 +49,7 @@ export interface GapInput {
  * removals) with what the developer knows, and prices each gap in hours.
  */
 export function analyzeGaps(input: GapInput, graph: SkillGraph): GapAnalysis {
-  const known = skillLevels(input);
+  const known = knownLevels(input, graph);
   const removed = new Set(input.gapOverrides.removed);
   const goalIds = new Set(input.goal.targets.map((t) => t.skillId));
 
@@ -87,6 +87,24 @@ export function analyzeGaps(input: GapInput, graph: SkillGraph): GapAnalysis {
     }),
     totalHours: gaps.reduce((sum, gap) => sum + gap.estimatedHours, 0),
   };
+}
+
+/**
+ * What the developer knows, including what their skills imply: using a skill at
+ * some level takes its ancestors in the graph at that level too (MySQL → SQL,
+ * React.js → JavaScript). A level the developer stated themselves is never changed.
+ */
+export function knownLevels(profile: { skills: readonly SkillLevel[] }, graph: SkillGraph): Map<number, Level> {
+  const stated = skillLevels(profile);
+  // Stated skills stay first, so they win ties when two skills transfer equally well.
+  const known = new Map(stated);
+  for (const [skillId, level] of stated) {
+    for (const ancestor of graph.ancestors(skillId)) {
+      if (stated.has(ancestor.id)) continue;
+      if (level > (known.get(ancestor.id) ?? 0)) known.set(ancestor.id, level);
+    }
+  }
+  return known;
 }
 
 /**

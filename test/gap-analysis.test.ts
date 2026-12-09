@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { analyzeGaps, findTransfer } from "../src/domain/gap-analysis.ts";
+import { analyzeGaps, findTransfer, knownLevels } from "../src/domain/gap-analysis.ts";
 import { UnknownRoleError } from "../src/domain/errors.ts";
 import { resolveGoal } from "../src/domain/goals.ts";
 import { estimateHours } from "../src/domain/levels.ts";
@@ -114,6 +114,33 @@ describe("analyzeGaps", () => {
       analysis.totalHours,
       analysis.gaps.reduce((sum, g) => sum + g.estimatedHours, 0),
     );
+  });
+});
+
+describe("what a known skill implies", () => {
+  test("knowing MySQL covers SQL, so a PostgreSQL stack goal has no SQL gap", () => {
+    const goal = resolveGoal({ kind: "stack", skillId: id("PostgreSQL") }, graph);
+    const analysis = analyzeGaps({ skills: skills({ MySQL: 4 }), goal, gapOverrides: noOverrides }, graph);
+    assert.deepEqual(analysis.gaps.map((g) => g.skill), ["PostgreSQL"]);
+    assert.deepEqual(analysis.met, [{ skillId: id("SQL"), skill: "SQL", currentLevel: 4, targetLevel: 3 }]);
+  });
+
+  test("knowing a framework covers its language, and the language still transfers", () => {
+    const goal = resolveGoal({ kind: "role", roleId: "node-backend" }, graph);
+    const analysis = analyzeGaps({ skills: skills({ "React.js": 4 }), goal, gapOverrides: noOverrides }, graph);
+    assert.ok(analysis.met.some((m) => m.skill === "JavaScript"));
+    assert.equal(analysis.gaps.find((g) => g.skill === "TypeScript")?.transfer?.fromSkill, "JavaScript");
+  });
+
+  test("a level the developer stated is not raised by what a child implies", () => {
+    const levels = knownLevels({ skills: skills({ JavaScript: 2, "React.js": 4 }) }, graph);
+    assert.equal(levels.get(id("JavaScript")), 2);
+  });
+
+  test("someone who knows nothing under a parent still gets the parent as a gap", () => {
+    const goal = resolveGoal({ kind: "stack", skillId: id("PostgreSQL") }, graph);
+    const analysis = analyzeGaps({ skills: skills({ PHP: 5 }), goal, gapOverrides: noOverrides }, graph);
+    assert.deepEqual(analysis.gaps.map((g) => g.skill), ["SQL", "PostgreSQL"]);
   });
 });
 

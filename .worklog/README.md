@@ -149,6 +149,18 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Commits:** see `git log --grep="Decision: D11$"`
 - **Looking back:**
 
+### D12. A skill the developer has counts for its ancestors in the graph
+
+- **When:** 2026-12-09
+- **Area:** domain
+- **Context:** the review (D11) gave a MySQL developer the stack goal PostgreSQL and got "SQL, level 0 to 3, 26 h" as a step. A stack goal targets every ancestor (D3), and the gap analysis only read the levels the developer typed in.
+- **Options considered:** stop targeting ancestors in stack goals; keep a list of graph nodes that are categories and skip them; treat a known skill as proof of its ancestors.
+- **Choice:** before comparing, each known skill lends its level to every ancestor the developer didn't list (MySQL 4 gives SQL 4, React.js 4 gives JavaScript 4). A level they stated themselves is never changed. Implied levels count for "already there" and for transfer credit.
+- **Why:** it follows the graph instead of a hand-kept category list, and it fixes role goals too: a React developer was told to learn JavaScript from zero. Trade-off: a parent like DevOps is broad, and knowing Bash doesn't prove all of it. Someone who knows nothing under a parent still gets it as a step.
+- **Agent's role:** Claude Code found the bug by running the API, proposed the rule and wrote it with tests. I approved the fix.
+- **Commits:** see `git log --grep="Decision: D12$"`
+- **Looking back:**
+
 ## Anything else
 
 - **Real API check (2026-12-09):** after the fake-API tests, I ran one path against the real API with my own key. A 6-step full-stack path for a PHP/Laravel profile took 27 s at effort `low`, and Claude wrote guidance for all 6 steps with no fallback. The bridges were specific (Eloquent → Prisma/Drizzle, Blade layouts → `layout.tsx`, MySQL `ON DUPLICATE KEY` → Postgres `ON CONFLICT`), and the Next.js step picked up my Vue.js skill (Nuxt). 27 s is within the 45 s timeout but long to wait in a UI. Next I'd plan the path right away and stream the guidance in afterwards.
