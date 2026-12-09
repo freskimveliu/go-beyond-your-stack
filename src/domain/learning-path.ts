@@ -30,14 +30,18 @@ export interface PathStep {
   guidance: StepGuidance | null;
 }
 
-export type PersonalizationSource = "llm" | "fallback";
+/** Who wrote the guidance: Claude, the rule-based fallback, or no one because the path has no steps. */
+export type PersonalizationSource = "llm" | "fallback" | "none";
 
 export interface Personalization {
   source: PersonalizationSource;
   model: string | null;
-  /** Why the fallback was used (no_credentials, timeout, rate_limited, ...). Null when the LLM succeeded. */
+  /** Why the fallback was used (no_credentials, timeout, rate_limited, ...). Null otherwise. */
   reason: string | null;
 }
+
+/** For a path with nothing to learn: there was nothing to tailor, so no coach was asked. */
+export const NOT_PERSONALIZED: Personalization = { source: "none", model: null, reason: null };
 
 export interface LearningPath {
   id: string;

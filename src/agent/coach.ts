@@ -15,7 +15,7 @@ export interface CoachResult {
   personalization: Personalization;
 }
 
-/** Writes per-step advice for a planned path. */
+/** Writes per-step advice for a planned path. The service only asks when the path has steps. */
 export interface Coach {
   personalize(steps: readonly PathStep[], context: CoachContext): Promise<CoachResult>;
 }

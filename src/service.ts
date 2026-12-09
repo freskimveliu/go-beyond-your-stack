@@ -4,7 +4,7 @@ import type { Coach, CoachContext } from "./agent/coach.ts";
 import { NotFoundError } from "./domain/errors.ts";
 import { analyzeGaps, type GapAnalysis } from "./domain/gap-analysis.ts";
 import { dedupeTargets, resolveGoal } from "./domain/goals.ts";
-import { planPath, type LearningPath, type PathStep } from "./domain/learning-path.ts";
+import { NOT_PERSONALIZED, planPath, type LearningPath, type PathStep } from "./domain/learning-path.ts";
 import {
   raiseSkill,
   skillLevels,
@@ -120,7 +120,11 @@ export class LearningService {
   async planPath(profileId: string): Promise<PathView & { change: PathChange | null }> {
     const profile = this.getProfile(profileId);
     const planned = planPath(analyzeGaps(profile, this.#graph), this.#graph, profile.hoursPerWeek);
-    const { guidance, personalization } = await this.#coach.personalize(planned.steps, this.#coachContext(profile));
+    // A developer who already meets the goal gets an empty path, and no coach is asked about it.
+    const { guidance, personalization } =
+      planned.steps.length > 0
+        ? await this.#coach.personalize(planned.steps, this.#coachContext(profile))
+        : { guidance: {}, personalization: NOT_PERSONALIZED };
 
     // Read after the coach answers: another plan may have been saved while it was thinking.
     const previous = this.#store.latestPath(profileId);
@@ -155,7 +159,7 @@ export class LearningService {
   /** Marks a step done: records the completion and raises the skill on the profile, atomically. */
   completeStep(profileId: string, stepId: string): PathView & { completed: PathStep } {
     const { profile, path } = this.#profileWithPath(profileId);
-    const { step, completion } = completeStep(path, stepId, this.#clock.now());
+    const { step, completion } = completeStep(path, stepId, this.#store.completions(profileId), this.#clock.now());
     this.#store.transaction(() => {
       this.#store.recordCompletion(profileId, completion);
       this.#store.saveProfile({

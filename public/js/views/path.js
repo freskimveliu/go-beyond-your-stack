@@ -77,10 +77,8 @@ export function mountPathStep({ onBack, onReplan, onComplete, onNextGoal }) {
 export function renderPath(view, change) {
   const { path, progress } = view;
 
-  meta.replaceChildren(
-    el("span", {}, `Version ${path.version} · ${path.goal.title}`),
-    personalizationBadge(path.personalization),
-  );
+  const badge = personalizationBadge(path.personalization);
+  meta.replaceChildren(el("span", {}, `Version ${path.version} · ${path.goal.title}`), ...(badge ? [badge] : []));
   changeBanner.hidden = change === null;
   changeBanner.textContent = change?.summary ?? "";
   renderDoneBanner(view);
@@ -105,6 +103,8 @@ export function renderPath(view, change) {
 
 /** @param {Personalization} personalization */
 function personalizationBadge(personalization) {
+  // A path with no steps has no guidance, so there is no author to name.
+  if (personalization.source === "none") return null;
   if (personalization.source === "llm") {
     return el(
       "span",

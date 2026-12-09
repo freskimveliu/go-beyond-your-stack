@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { UnknownStepError } from "../src/domain/errors.ts";
+import { StepBlockedError, UnknownStepError } from "../src/domain/errors.ts";
 import { analyzeGaps } from "../src/domain/gap-analysis.ts";
 import { resolveGoal, type GoalInput } from "../src/domain/goals.ts";
 import { planPath, stepIdFor, type LearningPath } from "../src/domain/learning-path.ts";
@@ -40,7 +40,7 @@ describe("progressReport", () => {
   test("finishing a step unblocks what depends on it and moves 'next'", () => {
     const path = pathFor(known, fullstack);
     const first = progressReport(path, []).next!;
-    const { completion } = completeStep(path, first.id, new Date("2026-12-10T10:00:00Z"));
+    const { completion } = completeStep(path, first.id, [], new Date("2026-12-10T10:00:00Z"));
     const report = progressReport(path, [completion]);
 
     assert.equal(report.doneSteps, 1);
@@ -59,7 +59,9 @@ describe("progressReport", () => {
 
   test("all steps done reports completion", () => {
     const path = pathFor(known, { kind: "stack", skillId: id("TypeScript") });
-    const completions = path.steps.map((step) => completeStep(path, step.id).completion);
+    // The path is in prerequisite order, so finishing it top to bottom never hits a blocked step.
+    const completions: Completion[] = [];
+    for (const step of path.steps) completions.push(completeStep(path, step.id, completions).completion);
     const report = progressReport(path, completions);
     assert.equal(report.percent, 100);
     assert.equal(report.next, null);
@@ -67,7 +69,17 @@ describe("progressReport", () => {
   });
 
   test("completing a step that isn't in the path is rejected", () => {
-    assert.throws(() => completeStep(pathFor(known, fullstack), stepIdFor(id("Kubernetes"))), UnknownStepError);
+    assert.throws(() => completeStep(pathFor(known, fullstack), stepIdFor(id("Kubernetes")), []), UnknownStepError);
+  });
+
+  test("a step can't be completed while it waits for a prerequisite", () => {
+    const path = pathFor(known, fullstack);
+    const nextJs = path.steps.find((s) => s.skill === "Next.js")!;
+    assert.throws(() => completeStep(path, nextJs.id, []), (error) => {
+      assert.ok(error instanceof StepBlockedError);
+      assert.match(error.message, /Next\.js can't be finished before .*React\.js/);
+      return true;
+    });
   });
 });
 
@@ -75,7 +87,7 @@ describe("diffPaths: what happens when the path changes", () => {
   test("switching goal keeps finished work and reports added and dropped steps", () => {
     const v1 = pathFor(known, fullstack, 1);
     const typescript = v1.steps.find((s) => s.skill === "TypeScript")!;
-    const { completion } = completeStep(v1, typescript.id);
+    const { completion } = completeStep(v1, typescript.id, []);
 
     // Finishing a step raises the profile's skill, which is what the re-plan sees.
     const updated = raiseSkill(known, completion.skillId, completion.level);

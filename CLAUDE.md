@@ -28,7 +28,7 @@ If `node --version` is below 24, use the version in `.nvmrc` (`nvm use`).
 ## Layout
 
 - `src/domain/`: pure logic, with no I/O and no Fastify. It covers the skill graph, goals, gap analysis, learning path and progress. Most tests live here.
-- `src/agent/`: the LLM feature. Every LLM call has a deterministic fallback, and the result records which one produced it (`source: "llm" | "fallback"`) and why.
+- `src/agent/`: the LLM feature. Every LLM call has a deterministic fallback, and the result records which one produced it (`source: "llm" | "fallback"`) and why. A path with no steps asks no one and says so (`source: "none"`).
 - `src/storage/`: SQLite repositories.
 - `src/service.ts`: the use cases. Each method loads what it needs, runs domain logic and saves. It takes input the HTTP layer has already validated.
 - `src/http/`: `app.ts` builds the Fastify app; `routes/` holds one plugin per resource, registered under `/api/v1`; `schemas.ts` holds the response schemas, each checked against its domain type with `satisfies`, and `api-types.ts` exports their inferred types for the UI; `errors.ts` is the only place that picks a status code. Routes stay thin and call the service.

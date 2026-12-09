@@ -27,6 +27,12 @@ export class NotFoundError extends DomainError {
   }
 }
 
+export class StepBlockedError extends DomainError {
+  constructor(skill: string, waitingFor: readonly string[]) {
+    super("step_blocked", `${skill} can't be finished before ${waitingFor.join(" and ")}.`);
+  }
+}
+
 export class UnknownStepError extends DomainError {
   constructor(stepId: string) {
     super("unknown_step", `Step is not part of the current path: ${stepId}`);

@@ -118,7 +118,7 @@ const LearningPathSchema = z.object({
   estimatedWeeks: z.number(),
   steps: z.array(PathStepSchema),
   personalization: z.object({
-    source: z.enum(["llm", "fallback"]),
+    source: z.enum(["llm", "fallback", "none"]),
     model: z.string().nullable(),
     reason: z.string().nullable(),
   }),

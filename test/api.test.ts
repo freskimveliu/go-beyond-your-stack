@@ -140,6 +140,44 @@ describe("when the LLM fails", () => {
   });
 });
 
+describe("completing steps", () => {
+  test("a step that waits for a prerequisite is refused, and nothing is recorded", async () => {
+    const app = await appWith(null);
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload: phpDeveloper })).json();
+    const base = `/api/v1/profiles/${profile.id}`;
+    const { progress } = (await app.inject({ method: "POST", url: `${base}/path` })).json();
+    const blocked = progress.steps.find((step: { status: string }) => step.status === "blocked");
+
+    const response = await app.inject({ method: "POST", url: `${base}/path/steps/${blocked.stepId}/complete` });
+    assert.equal(response.statusCode, 422);
+    assert.equal(response.json().error, "step_blocked");
+    assert.equal((await app.inject({ method: "GET", url: `${base}/progress` })).json().doneSteps, 0);
+    await app.close();
+  });
+});
+
+describe("a developer who already meets the goal", () => {
+  test("gets an empty path, and the coach isn't asked", async () => {
+    let asked = 0;
+    const countingCoach: Coach = {
+      async personalize(steps, context) {
+        asked += 1;
+        return fakeLlmCoach.personalize(steps, context);
+      },
+    };
+    const app = await appWith(countingCoach);
+    const expert = { ...phpDeveloper, skills: skills({ PHP: 5 }), goal: { kind: "project", title: "More PHP", targets: skills({ PHP: 3 }) } };
+    const profile = (await app.inject({ method: "POST", url: "/api/v1/profiles", payload: expert })).json();
+
+    const { path, progress } = (await app.inject({ method: "POST", url: `/api/v1/profiles/${profile.id}/path` })).json();
+    assert.deepEqual(path.steps, []);
+    assert.deepEqual(path.personalization, { source: "none", model: null, reason: null });
+    assert.equal(progress.percent, 100);
+    assert.equal(asked, 0);
+    await app.close();
+  });
+});
+
 describe("deleting a profile", () => {
   test("removes it with its path and progress", async () => {
     const app = await appWith(null);

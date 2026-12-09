@@ -161,13 +161,6 @@ describe("ClaudeCoach through FallbackCoach", () => {
     await coach.personalize(steps, context);
     assert.equal(calls.length, 1);
   });
-
-  test("an empty path makes no API call", async () => {
-    const { coach, calls } = coachWith(() => message("{}"));
-    const result = await coach.personalize([], context);
-    assert.deepEqual(result.guidance, {});
-    assert.equal(calls.length, 0);
-  });
 });
 
 test("missing credentials fall back before any request is sent", async () => {

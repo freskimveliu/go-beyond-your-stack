@@ -105,7 +105,7 @@ Errors always look like `{ "error": "<code>", "message": "…" }`:
 | 400 | The body or a parameter doesn't match its schema, or the JSON is malformed | `invalid_request` |
 | 404 | No such profile, path or route | `not_found` |
 | 413 | The body is over 1 MB | `payload_too_large` |
-| 422 | The request is well-formed but names an unknown skill, role or step | `unknown_skill`, `unknown_role`, `unknown_step` |
+| 422 | The request is well-formed but names an unknown skill, role or step, or a step that still waits for a prerequisite | `unknown_skill`, `unknown_role`, `unknown_step`, `step_blocked` |
 
 A walk through the five capabilities with curl (needs `jq`):
 

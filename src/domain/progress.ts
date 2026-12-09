@@ -1,4 +1,4 @@
-import { UnknownStepError } from "./errors.ts";
+import { StepBlockedError, UnknownStepError } from "./errors.ts";
 import { weeksFor, type LearningPath, type PathStep } from "./learning-path.ts";
 import type { Level } from "./levels.ts";
 
@@ -91,10 +91,20 @@ function summarize(
   return `${head}${nextPart} About ${remainingHours} h left, roughly ${remainingWeeks} week(s) at ${path.hoursPerWeek} h/week.`;
 }
 
-/** Returns the completion to record for a step, or throws when the step isn't in this path. */
-export function completeStep(path: LearningPath, stepId: string, now: Date = new Date()): { step: PathStep; completion: Completion } {
+/**
+ * Returns the completion to record for a step. Throws when the step isn't in
+ * this path, or when a prerequisite that is also on the path isn't finished yet.
+ */
+export function completeStep(
+  path: LearningPath,
+  stepId: string,
+  completions: readonly Completion[],
+  now: Date = new Date(),
+): { step: PathStep; completion: Completion } {
   const step = path.steps.find((candidate) => candidate.id === stepId);
   if (!step) throw new UnknownStepError(stepId);
+  const status = progressReport(path, completions).steps.find((candidate) => candidate.stepId === stepId);
+  if (status?.status === "blocked") throw new StepBlockedError(step.skill, status.waitingFor);
   return { step, completion: { skillId: step.skillId, level: step.targetLevel, completedAt: now.toISOString() } };
 }
 

@@ -57,16 +57,11 @@ export class ClaudeCoach implements Coach {
   }
 
   async personalize(steps: readonly PathStep[], context: CoachContext): Promise<CoachResult> {
-    const model = this.#options.model;
-    if (steps.length === 0) {
-      return { guidance: {}, personalization: { source: "llm", model, reason: null } };
-    }
-
     const format = betaZodOutputFormat(GuidanceOutputSchema);
     // `create` + `format.parse` rather than `messages.parse`: the latter throws a generic
     // parse error on refusals and truncated answers before stop_reason can be checked.
     const response = await this.#getClient().beta.messages.create({
-      model,
+      model: this.#options.model,
       max_tokens: 16_000,
       system: SYSTEM_PROMPT,
       output_config: { effort: this.#options.effort ?? "low", format },
