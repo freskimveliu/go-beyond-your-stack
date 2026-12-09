@@ -28,6 +28,8 @@ const ICONS = {
   warning: "M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z",
   bridge: "M4 17h16M6 17V9m12 8V9M4 9c3-4 13-4 16 0",
   spinner: "M12 3a9 9 0 109 9",
+  trophy: "M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3",
+  arrow: "M5 12h14m-6-6l6 6-6 6",
 };
 
 const state = {
@@ -612,6 +614,7 @@ function renderPath(view) {
   $("#stats").hidden = !view;
   $("#path-empty").hidden = Boolean(view);
   if (!view) {
+    $("#done-banner").hidden = true;
     $("#path-meta").replaceChildren();
     $("#steps").replaceChildren();
     return;
@@ -629,9 +632,65 @@ function renderPath(view) {
   );
   $("#progress-bar").style.width = `${progress.percent}%`;
   $("#progress-summary").textContent = progress.summary;
+  renderDone(view);
+  // Once the goal is reached, re-planning the same goal has nothing to add, so it steps back.
+  $("#plan-path").className = progress.percent === 100 && !view.stale ? "btn-secondary" : "btn-primary";
 
   const statusById = new Map(progress.steps.map((s) => [s.stepId, s]));
   $("#steps").replaceChildren(...path.steps.map((step, index) => stepItem(step, statusById.get(step.id), index)));
+}
+
+function renderDone(view) {
+  const { path, progress } = view;
+  const banner = $("#done-banner");
+  banner.hidden = progress.percent !== 100 || view.stale;
+  if (banner.hidden) return;
+
+  const learnedHours = path.steps.reduce((sum, step) => sum + step.estimatedHours, 0);
+  const headline = path.steps.length > 0 ? `Goal reached: ${path.goal.title}` : `You already meet ${path.goal.title}`;
+  const detail =
+    path.steps.length > 0
+      ? `You finished all ${path.steps.length} steps, about ${learnedHours} h of learning. These skills are now on your profile at the target level:`
+      : "Every target for this goal is already at the level it needs, so there's nothing to learn here.";
+
+  banner.replaceChildren(
+    el(
+      "div",
+      { class: "flex flex-col gap-4 rounded-[15px] bg-white/95 p-5 sm:flex-row sm:items-start" },
+      el("span", { class: "grid size-12 shrink-0 place-items-center rounded-2xl bg-emerald-500 text-white shadow-md shadow-emerald-200" }, icon("trophy", "size-6")),
+      el(
+        "div",
+        { class: "min-w-0 flex-1" },
+        el("p", { class: "text-base font-semibold text-slate-900" }, headline),
+        el("p", { class: "mt-1 text-sm text-slate-600" }, detail),
+        path.steps.length > 0
+          ? el(
+              "ul",
+              { class: "mt-3 flex flex-wrap gap-1.5" },
+              path.steps.map((step) =>
+                el("li", { class: "pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" }, icon("check", "size-3.5"), `${step.skill} L${step.targetLevel}`),
+              ),
+            )
+          : null,
+        el(
+          "div",
+          { class: "mt-4 flex flex-wrap items-center gap-3" },
+          el("button", { type: "button", class: "btn-primary", onclick: pickNextGoal }, "Pick your next goal", icon("arrow")),
+          el("span", { class: "text-xs text-slate-500" }, "Change the goal, save, then re-plan. Your finished work carries over."),
+        ),
+      ),
+    ),
+  );
+}
+
+function pickNextGoal() {
+  const field = $("#goal-field");
+  field.scrollIntoView({ behavior: "smooth", block: "center" });
+  field.classList.add("ring-4", "ring-indigo-200");
+  setTimeout(() => field.classList.remove("ring-4", "ring-indigo-200"), 1800);
+  const kind = goalKind();
+  const target = kind === "role" ? $("#role-select") : kind === "stack" ? $("#stack-input") : $("#project-title");
+  target.focus({ preventScroll: true });
 }
 
 // ---------- Start ----------
