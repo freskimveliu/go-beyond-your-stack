@@ -112,4 +112,16 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Commits:** see `git log --grep="Decision: D8"`
 - **Looking back:**
 
+### D9. Restyle the UI with Tailwind CSS 4, built by its CLI
+
+- **When:** 2026-12-09
+- **Area:** interface, tooling
+- **Context:** I reviewed the first UI (D8) in the browser and asked for a more modern look, "Tailwind style or something".
+- **Options considered:** hand-written CSS in a Tailwind-like style; the Tailwind Play CDN script (no build, but a runtime network call and not meant for production); Tailwind 4 through `@tailwindcss/cli` as a dev dependency, generating `public/styles.css`.
+- **Choice:** Tailwind 4 with the CLI. `src/ui/styles.css` holds the entry, the theme and a few shared `@utility` blocks (`card`, `btn-primary`, `pill`, ...). `predev` and `prestart` build it, and the output is git-ignored. The new layout has a sticky profile column, gaps with level meters and "−32%" transfer pills, stat tiles, a step timeline with done, next, ready and blocked markers, and collapsible coach advice, open for the next step.
+- **Why:** it's the standard Tailwind setup, with no CDN script, no runtime network call and no framework. A fresh checkout still runs with `npm install && npm run dev`. Trade-off: one more build step, which runs automatically. npm held back `@parcel/watcher`'s optional native rebuild script. It's only a fallback, and the prebuilt binary works, so I left it unapproved.
+- **Agent's role:** Claude Code proposed the CLI setup over the CDN, converted the shared classes to `@utility` (Tailwind 4 only `@apply`s utilities), rewrote the rendering, and checked plan → mark done → timeline update in Chrome.
+- **Commits:** see `git log --grep="Decision: D9"`
+- **Looking back:**
+
 ## Anything else

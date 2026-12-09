@@ -4,7 +4,7 @@ A service that takes a developer's current skills and a goal (a role, a new stac
 
 Built for Proxify's **"Go beyond your stack"** challenge. The brief is in [`docs/CHALLENGE.md`](docs/CHALLENGE.md), and the decisions behind the build are in [`.worklog/README.md`](.worklog/README.md).
 
-**Stack: TypeScript on Node.js 24**, with Fastify 5, Zod 4, the built-in `node:sqlite` and `node:test`, and `@anthropic-ai/sdk`. My home stack is PHP and Laravel.
+**Stack: TypeScript on Node.js 24**, with Fastify 5, Zod 4, the built-in `node:sqlite` and `node:test`, and `@anthropic-ai/sdk`. The web UI is plain ES modules styled with Tailwind CSS 4. My home stack is PHP and Laravel.
 
 ## Run it locally
 
@@ -12,8 +12,10 @@ Requirements: Node.js 24 or later (`nvm use` reads `.nvmrc`) and npm.
 
 ```bash
 npm install
-npm run dev          # http://127.0.0.1:3000
+npm run dev          # builds the CSS, then serves http://127.0.0.1:3000
 ```
+
+`npm run dev` and `npm start` build `public/styles.css` from `src/ui/styles.css` with the Tailwind CLI first. Use `npm run watch:css` in a second terminal while editing the UI.
 
 Open <http://127.0.0.1:3000> for the web UI. Data goes to `./learning-paths.db` (SQLite, git-ignored).
 
@@ -94,7 +96,8 @@ src/agent/     Claude coach, rule-based coach, fallback wrapper, error mapping
 src/storage/   node:sqlite store
 src/http/      Fastify app and routes
 src/service.ts use cases tying them together
-public/        web UI (plain ES modules, no build)
+public/        web UI (plain ES modules; styles.css is built by Tailwind)
+src/ui/        Tailwind entry stylesheet
 data/          skills.json from the starter kit
 test/          node:test suites
 ```

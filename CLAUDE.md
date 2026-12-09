@@ -31,7 +31,7 @@ If `node --version` is below 24, use the version in `.nvmrc` (`nvm use`).
 - `src/agent/`: the LLM feature. Every LLM call has a deterministic fallback, and the result records which one produced it (`source: "llm" | "fallback"`) and why.
 - `src/storage/`: SQLite repositories.
 - `src/http/`: Fastify app and routes. Routes stay thin and call domain functions.
-- `public/`: static single-page UI, plain JS with no build step.
+- `public/`: static single-page UI in plain JS, styled with Tailwind utility classes. `public/styles.css` is generated from `src/ui/styles.css` (`npm run build:css`) and git-ignored. Write class names as complete string literals so Tailwind can find them.
 - `data/skills.json`: the skill graph from the starter kit. Don't edit it.
 
 ## Working rules

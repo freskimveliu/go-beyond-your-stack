@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="h-full bg-slate-50">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,98 +7,162 @@
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
   </head>
-  <body>
-    <header>
-      <h1>Learning paths</h1>
-      <p>From the skills you have to the goal you want, one step at a time.</p>
+  <body class="min-h-full font-sans text-slate-900 antialiased">
+    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/80 backdrop-blur">
+      <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div class="flex items-center gap-3">
+          <div class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-5" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 19c4 0 4-6 8-6s4 6 8 6M4 5h.01M12 9h.01M20 5h.01" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-sm font-semibold leading-tight">Learning paths</p>
+            <p class="text-xs text-slate-500">From the skills you have to the goal you want</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="profile-picker" class="sr-only">Profile</label>
+          <select id="profile-picker" class="input w-56 sm:w-72"><option value="">New profile…</option></select>
+          <button type="button" id="new-profile" class="btn-secondary hidden sm:inline-flex">New</button>
+        </div>
+      </div>
     </header>
 
-    <main>
-      <section id="profile-section" aria-labelledby="profile-heading">
-        <div class="section-head">
-          <h2 id="profile-heading">1. Skill profile</h2>
-          <label class="inline">Profile
-            <select id="profile-picker"><option value="">New profile…</option></select>
-          </label>
-        </div>
-
-        <form id="profile-form">
-          <div class="row">
-            <label>Name <input name="name" required maxlength="80" /></label>
-            <label>Years of experience <input name="yearsExperience" type="number" min="0" max="60" value="5" required /></label>
-            <label>Hours per week <input name="hoursPerWeek" type="number" min="1" max="60" value="5" required /></label>
+    <main class="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[400px_minmax(0,1fr)]">
+      <!-- 1. Skill profile -->
+      <section aria-labelledby="profile-heading" class="lg:sticky lg:top-24 lg:self-start">
+        <form id="profile-form" class="card space-y-6 p-6">
+          <div>
+            <p class="eyebrow">Step 1</p>
+            <h2 id="profile-heading" class="card-title mt-1">Your skill profile</h2>
           </div>
 
-          <fieldset>
-            <legend>Skills you have</legend>
-            <ul id="skill-list" class="chips"></ul>
-            <div class="row">
-              <label>Skill <input id="skill-input" list="skill-options" placeholder="Start typing, e.g. PHP" /></label>
-              <label>Level <select id="skill-level"></select></label>
-              <button type="button" id="add-skill">Add skill</button>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <label class="field-label" for="name">Name</label>
+              <input id="name" name="name" required maxlength="80" class="input" placeholder="e.g. Alex" />
             </div>
-          </fieldset>
+            <div>
+              <label class="field-label" for="yearsExperience">Years of experience</label>
+              <input id="yearsExperience" name="yearsExperience" type="number" min="0" max="60" value="5" required class="input" />
+            </div>
+            <div>
+              <label class="field-label" for="hoursPerWeek">Hours per week</label>
+              <input id="hoursPerWeek" name="hoursPerWeek" type="number" min="1" max="60" value="5" required class="input" />
+            </div>
+          </div>
 
-          <fieldset>
-            <legend>Goal</legend>
-            <div class="row">
-              <label class="inline"><input type="radio" name="goalKind" value="role" checked /> A role</label>
-              <label class="inline"><input type="radio" name="goalKind" value="stack" /> A new stack</label>
-              <label class="inline"><input type="radio" name="goalKind" value="project" /> A project</label>
+          <div>
+            <p class="field-label">Skills you have</p>
+            <ul id="skill-list" class="mb-3 flex min-h-8 flex-wrap gap-1.5"></ul>
+            <div class="flex gap-2">
+              <input id="skill-input" list="skill-options" placeholder="Add a skill, e.g. PHP" class="input" aria-label="Skill" />
+              <select id="skill-level" class="input w-36 shrink-0" aria-label="Level"></select>
+              <button type="button" id="add-skill" class="btn-secondary shrink-0" aria-label="Add skill">Add</button>
             </div>
-            <div data-goal="role"><label>Role <select id="role-select"></select></label></div>
-            <div data-goal="stack" hidden><label>Stack <input id="stack-input" list="skill-options" placeholder="e.g. Node.js" /></label></div>
-            <div data-goal="project" hidden>
-              <label>Project title <input id="project-title" maxlength="120" placeholder="e.g. Invoice API with Stripe webhooks" /></label>
-              <label>What it does <textarea id="project-description" rows="2" maxlength="2000"></textarea></label>
-              <ul id="project-skill-list" class="chips"></ul>
-              <div class="row">
-                <label>Skill it needs <input id="project-skill-input" list="skill-options" /></label>
-                <label>Level <select id="project-skill-level"></select></label>
-                <button type="button" id="add-project-skill">Add</button>
+          </div>
+
+          <div>
+            <p class="field-label">Goal</p>
+            <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Goal type">
+              <label class="cursor-pointer rounded-lg px-2 py-1.5 text-center text-sm font-medium text-slate-600 has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-sm">
+                <input type="radio" name="goalKind" value="role" class="sr-only" checked /> Role
+              </label>
+              <label class="cursor-pointer rounded-lg px-2 py-1.5 text-center text-sm font-medium text-slate-600 has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-sm">
+                <input type="radio" name="goalKind" value="stack" class="sr-only" /> Stack
+              </label>
+              <label class="cursor-pointer rounded-lg px-2 py-1.5 text-center text-sm font-medium text-slate-600 has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-sm">
+                <input type="radio" name="goalKind" value="project" class="sr-only" /> Project
+              </label>
+            </div>
+
+            <div data-goal="role" class="mt-3">
+              <select id="role-select" class="input" aria-label="Role"></select>
+            </div>
+            <div data-goal="stack" class="mt-3" hidden>
+              <input id="stack-input" list="skill-options" placeholder="e.g. Node.js" class="input" aria-label="Stack" />
+            </div>
+            <div data-goal="project" class="mt-3 space-y-3" hidden>
+              <input id="project-title" maxlength="120" placeholder="Project title, e.g. Invoice API with webhooks" class="input" aria-label="Project title" />
+              <textarea id="project-description" rows="2" maxlength="2000" placeholder="What it does (optional)" class="input" aria-label="Project description"></textarea>
+              <ul id="project-skill-list" class="flex flex-wrap gap-1.5"></ul>
+              <div class="flex gap-2">
+                <input id="project-skill-input" list="skill-options" placeholder="Skill it needs" class="input" aria-label="Skill the project needs" />
+                <select id="project-skill-level" class="input w-36 shrink-0" aria-label="Level"></select>
+                <button type="button" id="add-project-skill" class="btn-secondary shrink-0">Add</button>
               </div>
             </div>
-          </fieldset>
+          </div>
 
-          <button type="submit" id="save-profile" class="primary">Save profile</button>
+          <button type="submit" id="save-profile" class="btn-primary w-full">Create profile</button>
         </form>
         <datalist id="skill-options"></datalist>
       </section>
 
-      <section id="gaps-section" aria-labelledby="gaps-heading" hidden>
-        <h2 id="gaps-heading">2. Gap analysis</h2>
-        <p id="gaps-summary"></p>
-        <table>
-          <thead><tr><th>Skill</th><th>Now → target</th><th>Hours</th><th>What carries over</th><th></th></tr></thead>
-          <tbody id="gaps-body"></tbody>
-        </table>
-        <div class="row">
-          <label>Add a skill to learn <input id="gap-add-input" list="skill-options" /></label>
-          <label>Target level <select id="gap-add-level"></select></label>
-          <button type="button" id="gap-add">Add to gaps</button>
+      <div class="min-w-0 space-y-6">
+        <div id="welcome" class="card grid place-items-center gap-3 px-6 py-16 text-center">
+          <div class="grid size-12 place-items-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-6" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m6-6H6" />
+            </svg>
+          </div>
+          <h2 class="card-title">Start with your skill profile</h2>
+          <p class="max-w-sm text-sm text-slate-500">Add the skills you already have and pick a goal. You'll get the gaps, a step-by-step path and a coach's advice for each step.</p>
         </div>
-        <p id="gaps-met" class="muted"></p>
-        <p id="gaps-removed" class="muted"></p>
-      </section>
 
-      <section id="path-section" aria-labelledby="path-heading" hidden>
-        <div class="section-head">
-          <h2 id="path-heading">3. Learning path</h2>
-          <button type="button" id="plan-path" class="primary">Plan my path</button>
-        </div>
-        <p id="planning" class="muted" hidden>Planning and asking the coach for personal guidance…</p>
-        <div id="stale-banner" class="banner" hidden>
-          Your profile changed since this path was planned. <button type="button" id="replan">Re-plan</button>
-        </div>
-        <div id="change-banner" class="banner info" hidden></div>
-        <div id="path-meta"></div>
-        <div id="progress" hidden>
-          <progress id="progress-bar" max="100" value="0"></progress>
-          <p id="progress-summary"></p>
-        </div>
-        <ol id="steps"></ol>
-      </section>
-      <p id="error" role="alert" hidden></p>
+        <!-- 2. Gap analysis -->
+        <section id="gaps-section" aria-labelledby="gaps-heading" class="card p-6" hidden>
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p class="eyebrow">Step 2</p>
+              <h2 id="gaps-heading" class="card-title mt-1">Gap analysis</h2>
+              <p id="gaps-summary" class="mt-1 text-sm text-slate-500"></p>
+            </div>
+          </div>
+          <ul id="gaps-list" class="mt-5 divide-y divide-slate-100"></ul>
+          <div class="mt-4 flex flex-wrap gap-2 rounded-xl bg-slate-50 p-3">
+            <input id="gap-add-input" list="skill-options" placeholder="Add a skill to learn" class="input min-w-48 flex-1" aria-label="Skill to add" />
+            <select id="gap-add-level" class="input w-36" aria-label="Target level"></select>
+            <button type="button" id="gap-add" class="btn-secondary">Add to gaps</button>
+          </div>
+          <div id="gaps-met" class="mt-4"></div>
+          <div id="gaps-removed" class="mt-3"></div>
+        </section>
+
+        <!-- 3. Learning path -->
+        <section id="path-section" aria-labelledby="path-heading" class="card p-6" hidden>
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p class="eyebrow">Step 3</p>
+              <h2 id="path-heading" class="card-title mt-1">Learning path</h2>
+              <div id="path-meta" class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500"></div>
+            </div>
+            <button type="button" id="plan-path" class="btn-primary">Plan my path</button>
+          </div>
+
+          <div id="stale-banner" class="mt-5 flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200" hidden>
+            <span>Your profile changed since this path was planned.</span>
+            <button type="button" id="replan" class="btn-secondary">Re-plan</button>
+          </div>
+          <div id="change-banner" class="mt-5 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900 ring-1 ring-indigo-200" hidden></div>
+
+          <div id="stats" class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4" hidden></div>
+          <div id="progress" class="mt-4" hidden>
+            <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+              <div id="progress-bar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p id="progress-summary" class="mt-2 text-sm text-slate-600"></p>
+          </div>
+
+          <div id="path-empty" class="mt-5 rounded-xl border-2 border-dashed border-slate-200 px-6 py-10 text-center text-sm text-slate-500" hidden>
+            No path yet. Plan one from your gaps, and the coach will add advice for each step.
+          </div>
+          <ol id="steps" class="relative mt-6 space-y-4"></ol>
+        </section>
+      </div>
     </main>
+
+    <div id="error" role="alert" class="fixed inset-x-0 bottom-6 z-30 mx-auto w-fit max-w-[90vw] rounded-xl bg-rose-600 px-4 py-3 text-sm font-medium text-white shadow-lg" hidden></div>
   </body>
 </html>
