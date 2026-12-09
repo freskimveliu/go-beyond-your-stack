@@ -167,6 +167,28 @@ describe("input errors", () => {
     await app.close();
   });
 
+  test("malformed, empty and oversized JSON bodies are client errors, not 500s", async () => {
+    const app = await appWith(null);
+    const headers = { "content-type": "application/json" };
+
+    const malformed = await app.inject({ method: "POST", url: "/api/profiles", headers, payload: "{bad json" });
+    assert.equal(malformed.statusCode, 400);
+    assert.equal(malformed.json().error, "invalid_request");
+
+    const empty = await app.inject({ method: "POST", url: "/api/profiles", headers });
+    assert.equal(empty.statusCode, 400);
+
+    const oversized = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      headers,
+      payload: JSON.stringify({ name: "x".repeat(1_100_000) }),
+    });
+    assert.equal(oversized.statusCode, 413);
+    assert.equal(oversized.json().error, "payload_too_large");
+    await app.close();
+  });
+
   test("health check", async () => {
     const app = await appWith(null);
     assert.deepEqual((await app.inject({ method: "GET", url: "/health" })).json(), { status: "ok" });

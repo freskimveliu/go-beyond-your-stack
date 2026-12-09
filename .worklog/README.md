@@ -10,7 +10,7 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 |---|---|
 | Stack you built in | TypeScript (Node.js 24) |
 | Interface (API, CLI, UI, other) | JSON API (Fastify) and a single-page web UI served by the same process |
-| Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5 |
+| Coding agent(s) and model(s) | Claude Code: Claude Opus 5.5 for the build, Claude Fable 5.2 for the review and fixes (D11) |
 | LLM used in the agent feature | Claude Opus 5.5 through `@anthropic-ai/sdk`, with a rule-based fallback |
 | Extensions built, if any | |
 
@@ -135,6 +135,18 @@ This is a late entry. The organizers extended the deadline to 14 Dec 2026, so "W
 - **Follow-up:** an automated security review of the commit flagged that only two token shapes were covered and the local username wasn't redacted by itself. I added the common token shapes, `*_KEY=`-style assignments, URL credentials and the username, and the script now prints what it replaced. My own scan commands then leaked two things: my name inside a `\\bName\\b` grep pattern (word boundaries don't match after the `b`), and other project names I'd typed into a check. Redact terms of 5+ characters now match anywhere. The first export, already pushed, has my name once in that grep line. It's the same name as my GitHub handle, so I left history as it is rather than force-push.
 - **Agent's role:** Claude Code wrote the script, ran it, grep-scanned the output for my name, email, paths, tokens, the organizer's name, my local project names and profile data, fixed the leaks it found, and listed what was left (tool paths under `~`, my public GitHub handle).
 - **Commits:** see `git log --grep="Decision: D10"`
+- **Looking back:**
+
+### D11. Have a second agent session judge the entry before submitting, then fix what it finds
+
+- **When:** 2026-12-09
+- **Area:** process, testing
+- **Context:** one session had written the code, the tests and this log, so nothing had been read by anyone who didn't write it.
+- **Options considered:** submit as it was; re-read it myself; give a fresh Claude Code session a judge's brief and no memory of the build.
+- **Choice:** a fresh session with a brief: read the challenge, run the checks and the app, review the code, this log and the session logs, and change nothing. It reported ranked problems with file and line. I then asked it to fix the five most valuable ones and to restructure the code (D14).
+- **Why:** a reader with no stake in the code finds what its author's tests don't. It found client errors returned as 500 (D7), taxonomy parents priced as 26 h steps (D12), a stale flag that could never clear (D13), a fallback that waited twice the timeout (D6) and an export that dropped my mid-turn messages (D10). Trade-off: the fixes come after the first push, so the earlier state stays in the history.
+- **Agent's role:** Claude Code on Claude Fable 5.2 did the review and proposed the five fixes. I approved them, asked for the restructure and reported a layout bug I saw in the UI.
+- **Commits:** see `git log --grep="Decision: D11$"`
 - **Looking back:**
 
 ## Anything else

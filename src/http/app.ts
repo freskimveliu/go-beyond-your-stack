@@ -30,6 +30,19 @@ export interface AppOptions {
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public/", import.meta.url));
 
+const CLIENT_ERROR_CODES: Record<number, string> = {
+  400: "invalid_request",
+  403: "forbidden",
+  413: "payload_too_large",
+  415: "unsupported_media_type",
+};
+
+function isClientError(error: unknown): error is Error & { statusCode: number } {
+  if (!(error instanceof Error) || !("statusCode" in error)) return false;
+  const status = error.statusCode;
+  return typeof status === "number" && status >= 400 && status < 500;
+}
+
 const ProfileParams = z.object({ profileId: z.uuid() });
 const StepParams = ProfileParams.extend({ stepId: z.string().regex(/^skill-\d+$/) });
 
@@ -57,6 +70,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
     if (error instanceof DomainError) {
       return reply.code(422).send({ error: error.code, message: error.message });
+    }
+    // Fastify's own client errors (malformed or empty JSON, body too large, forbidden static path) keep their status.
+    if (isClientError(error)) {
+      const code = CLIENT_ERROR_CODES[error.statusCode] ?? "bad_request";
+      return reply.code(error.statusCode).send({ error: code, message: error.message });
     }
     request.log.error({ err: error }, "unhandled error");
     return reply.code(500).send({ error: "internal_error", message: "Something went wrong on our side." });
