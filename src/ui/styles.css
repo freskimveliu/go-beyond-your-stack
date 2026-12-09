@@ -23,6 +23,10 @@
 @utility section-label {
   @apply text-sm font-semibold text-slate-900;
 }
+@utility inline-code {
+  @apply rounded bg-slate-900/5 px-1 py-px font-mono text-[0.9em] text-slate-800;
+}
+
 @utility hint {
   @apply mt-0.5 text-xs text-slate-500;
 }

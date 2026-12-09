@@ -56,6 +56,19 @@ export function el(tag, attributes = {}, ...children) {
 }
 
 /**
+ * Shows the `code` spans the coach writes as code. Every part stays a text node,
+ * so nothing in the text is read as HTML.
+ * @param {string} text
+ * @returns {(string | HTMLElement)[]}
+ */
+export function withCode(text) {
+  return text
+    .split(/`([^`\n]+)`/)
+    .map((part, index) => (index % 2 === 1 ? el("code", { class: "inline-code" }, part) : part))
+    .filter((part) => part !== "");
+}
+
+/**
  * @param {keyof typeof ICONS} name
  * @param {string} [className]
  */

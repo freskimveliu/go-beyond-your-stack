@@ -7,7 +7,7 @@
  * } from "../../../src/http/api-types.ts"
  */
 import { levelMeter } from "../components.js";
-import { actionButton, busy, byId, closeOnBackdrop, el, guarded, icon } from "../dom.js";
+import { actionButton, busy, byId, closeOnBackdrop, el, guarded, icon, withCode } from "../dom.js";
 
 /** Why the rule-based coach wrote the guidance, in words. Keys are the service's fallback reasons. */
 const FALLBACK_REASONS = /** @type {Record<string, string>} */ ({
@@ -237,13 +237,13 @@ function guidance(advice) {
         fromLlm ? "Claude" : "Rules",
       ),
     ),
-    el("p", { class: "text-slate-700" }, advice.summary),
+    el("p", { class: "text-slate-700" }, withCode(advice.summary)),
     advice.bridge
       ? el(
           "div",
           { class: "flex gap-2.5 rounded-lg bg-indigo-50/70 p-3 text-indigo-950" },
           icon("bridge", "mt-0.5 size-4 text-indigo-500"),
-          el("p", {}, el("span", { class: "font-semibold" }, "From what you know: "), advice.bridge),
+          el("p", {}, el("span", { class: "font-semibold" }, "From what you know: "), withCode(advice.bridge)),
         )
       : null,
     advice.exercises.length > 0
@@ -255,7 +255,7 @@ function guidance(advice) {
             "ul",
             { class: "flex flex-col gap-1.5" },
             advice.exercises.map((exercise) =>
-              el("li", { class: "flex gap-2 text-slate-700" }, el("span", { class: "mt-2 size-1.5 shrink-0 rounded-full bg-indigo-400" }), exercise),
+              el("li", { class: "flex gap-2 text-slate-700" }, el("span", { class: "mt-2 size-1.5 shrink-0 rounded-full bg-indigo-400" }), el("span", {}, withCode(exercise))),
             ),
           ),
         )
