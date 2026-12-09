@@ -1,0 +1,104 @@
+# Learning paths
+
+A service that takes a developer's current skills and a goal (a role, a new stack or a project) and returns a personal learning path they can work through step by step. It says what to learn, in what order, how long it will take and what they can skip because they already know it from another stack. Claude then writes guidance for each step in terms of what the developer already knows.
+
+Built for Proxify's **"Go beyond your stack"** challenge. The brief is in [`docs/CHALLENGE.md`](docs/CHALLENGE.md), and the decisions behind the build are in [`.worklog/README.md`](.worklog/README.md).
+
+**Stack: TypeScript on Node.js 24**, with Fastify 5, Zod 4, the built-in `node:sqlite` and `node:test`, and `@anthropic-ai/sdk`. My home stack is PHP and Laravel.
+
+## Run it locally
+
+Requirements: Node.js 24 or later (`nvm use` reads `.nvmrc`) and npm.
+
+```bash
+npm install
+npm run dev          # http://127.0.0.1:3000
+```
+
+Open <http://127.0.0.1:3000> for the web UI. Data goes to `./learning-paths.db` (SQLite, git-ignored).
+
+### The LLM feature
+
+Claude personalizes each step. The SDK finds credentials on its own:
+
+```bash
+ant auth login       # or: export ANTHROPIC_API_KEY=...
+npm run dev
+```
+
+Without credentials the service still works. Every path gets rule-based guidance, and the UI shows why (for example "Rule-based guidance: no valid API credentials"). To force that mode, set `LLM_MODE=off`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` / `HOST` | `3000` / `127.0.0.1` | Where the server listens |
+| `DATABASE_PATH` | `./learning-paths.db` | SQLite file (`:memory:` works too) |
+| `LLM_MODE` | `claude` | `claude` or `off` (rules only) |
+| `LLM_MODEL` | `claude-opus-5-5` | Model for the coach |
+| `LLM_EFFORT` | `low` | `low`, `medium` or `high` thinking effort |
+| `LLM_TIMEOUT_MS` | `45000` | Per-request timeout before falling back |
+| `LOG_LEVEL` | `info` | Pino log level |
+
+### Checks
+
+```bash
+npm test             # node:test, all offline: the LLM is faked at the HTTP layer
+npm run typecheck    # tsc --noEmit
+npm run check        # both
+```
+
+## The five core capabilities
+
+| Capability | Where | What it does |
+|---|---|---|
+| **Skill profile** | `src/domain/profile.ts`, `goals.ts` | Stores skills with levels 1–5, years of experience, weekly hours and a goal. The goal is a role from the catalog, a stack (a skill from the graph plus its ancestors and companions) or a project with chosen skills. |
+| **Gap analysis** | `src/domain/gap-analysis.ts` | Starts from `data/skills.json` and lists target skills minus known levels, priced in hours. Knowing an ancestor (JavaScript → TypeScript) or a skill in the same concept family (Laravel → Express.js, MySQL → PostgreSQL) lowers the cost and says what to skim. Gaps can be added or removed by hand. |
+| **Learning path** | `src/domain/learning-path.ts` | One step per gap, in prerequisite order (graph parents plus a few extra rules such as Docker before Kubernetes), keeping the goal's priority. Gives hours per step and total weeks at your weekly pace. |
+| **Progress check** | `src/domain/progress.ts` | Shows what's done, what's next, what's blocked and why, and the hours and weeks left. Progress is stored per skill, so it survives a re-plan. When the profile changes, the path is flagged stale, and a re-plan explains what was added, dropped, retargeted and kept. |
+| **Agent feature** | `src/agent/` | Claude Opus 5.5 writes guidance for every step: a summary, a "bridge" from what you know, exercises and topics to skip. The answer is checked against a Zod schema, and any failure (credentials, rate limit, overload, timeout, network, refusal, truncation, invalid output) falls back to rule-based guidance with the reason recorded and shown. |
+
+## API
+
+All bodies are JSON. Inputs are validated with Zod: invalid input returns 400, an unknown skill or step 422, and a missing profile 404.
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/skills` | The skill graph |
+| `GET` | `/api/roles` | Role catalog |
+| `GET` / `POST` | `/api/profiles` | List or create profiles |
+| `GET` / `PATCH` | `/api/profiles/:id` | Read or update name, experience, hours, skills, goal and `gapOverrides` |
+| `GET` | `/api/profiles/:id/gaps` | Gap analysis |
+| `POST` | `/api/profiles/:id/path` | Plan a new path version (personalized), with the change from the last one |
+| `GET` | `/api/profiles/:id/path` | Current path, progress and `stale` |
+| `GET` | `/api/profiles/:id/progress` | Progress report and `stale` |
+| `POST` | `/api/profiles/:id/path/steps/:stepId/complete` | Mark a step done; raises the skill on the profile |
+
+Example:
+
+```bash
+curl -s -X POST localhost:3000/api/profiles -H 'content-type: application/json' -d '{
+  "name": "Sample", "yearsExperience": 8, "hoursPerWeek": 6,
+  "skills": [{"skillId": 1, "level": 5}, {"skillId": 4, "level": 4}],
+  "goal": {"kind": "stack", "skillId": 163}
+}'
+```
+
+## What leaves the machine
+
+Only the LLM call does. It sends the developer's skill names and levels, years of experience, the goal and the planned steps to the Anthropic API. It never sends the profile name. With `LLM_MODE=off`, nothing leaves the machine. There are no other network calls.
+
+## Layout
+
+```
+src/domain/    pure logic: skill graph, catalog, goals, gaps, path, progress
+src/agent/     Claude coach, rule-based coach, fallback wrapper, error mapping
+src/storage/   node:sqlite store
+src/http/      Fastify app and routes
+src/service.ts use cases tying them together
+public/        web UI (plain ES modules, no build)
+data/          skills.json from the starter kit
+test/          node:test suites
+```
+
+## Agent setup
+
+The project was built with Claude Code. [`CLAUDE.md`](CLAUDE.md) holds the rules the agent follows: stack constraints, layout, work log and commit trailers, no secrets and LLM fallbacks. [`.claude/settings.json`](.claude/settings.json) denies force-push, rebase, amend, hard reset and reading `.env`.
